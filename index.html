@@ -367,6 +367,7 @@
                         <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
                         <span>Reset offsets to 0s</span>
                     </button>
+                    <div id="syncMismatchWarning" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/40"></div>
                 </div>
 
                 <!-- File List Container -->
@@ -1453,15 +1454,74 @@
         }
 
         // Clock offset (in seconds) that aligns `track` to `refTrack`, from their recording start timestamps
+        // Work out which files were recorded at the same time. Files that overlap the main group are lined up by
+        // clock; a file that doesn't overlap them (e.g. the wrong day's export) is flagged and lined up by start only.
+        function trackTimeSpan(trk) {
+            const last = trk.points && trk.points.length ? trk.points[trk.points.length - 1].timestamp : null;
+            return [trk.startTimeMs, Number.isFinite(last) ? last : trk.startTimeMs];
+        }
+        function clockSyncPlan(refTrack) {
+            const plan = new Map();
+            const timed = state.tracks.filter(t => Number.isFinite(t.startTimeMs));
+            if (!refTrack || timed.length < 2) return plan;
+            const SLACK_MS = 10 * 60 * 1000; // treat files within 10 min of each other as the same session
+            const overlaps = (a, b) => { const [a1, a2] = trackTimeSpan(a), [b1, b2] = trackTimeSpan(b); return a1 <= b2 + SLACK_MS && b1 <= a2 + SLACK_MS; };
+            const count = t => timed.filter(o => o !== t && overlaps(t, o)).length;
+            const counts = new Map(timed.map(t => [t.id, count(t)]));
+            const maxCount = Math.max(...counts.values());
+            const anchor = timed.includes(refTrack) && counts.get(refTrack.id) >= maxCount ? refTrack : timed.find(t => counts.get(t.id) === maxCount);
+            const group = timed.filter(t => t === anchor || overlaps(t, anchor));
+            const base = group.includes(refTrack) ? refTrack : anchor;
+            timed.forEach(t => {
+                if (group.includes(t)) plan.set(t.id, { offset: Math.round((t.startTimeMs - base.startTimeMs) / 1000), mismatch: null });
+                else plan.set(t.id, { offset: 0, mismatch: { diffMs: t.startTimeMs - anchor.startTimeMs } });
+            });
+            // When the reference itself is the odd one out, flag it rather than the matching files
+            if (!group.includes(refTrack) && timed.includes(refTrack)) plan.set(refTrack.id, { offset: 0, mismatch: { diffMs: refTrack.startTimeMs - anchor.startTimeMs } });
+            return plan;
+        }
         function computeGpsClockOffsetSec(refTrack, track) {
             if (!refTrack || !track || refTrack.id === track.id) return 0;
             if (!Number.isFinite(refTrack.startTimeMs) || !Number.isFinite(track.startTimeMs)) return 0;
-            const rawDiffSec = Math.round((track.startTimeMs - refTrack.startTimeMs) / 1000);
-            // If both tracks were recorded within 12 hours of each other, return the exact start-time offset
-            if (Math.abs(rawDiffSec) <= 43200) {
-                return rawDiffSec;
-            }
-            return 0;
+            const entry = clockSyncPlan(refTrack).get(track.id);
+            return entry ? entry.offset : 0;
+        }
+        // Files recorded at a different time from the rest (likely the wrong export)
+        function clockMismatchTracks() {
+            const refTrack = state.tracks.find(t => t.id === state.referenceTrackId) || state.tracks[0];
+            const plan = clockSyncPlan(refTrack);
+            return state.tracks.filter(t => plan.get(t.id)?.mismatch).map(t => ({ t, diffMs: plan.get(t.id).mismatch.diffMs }));
+        }
+        function clockMismatchText(trk, diffMs) {
+            const when = new Date(trk.startTimeMs);
+            const day = when.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+            const time = when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const abs = Math.abs(diffMs), dir = diffMs < 0 ? 'before' : 'after';
+            const days = Math.round(abs / 86400000), hours = Math.round(abs / 3600000), mins = Math.round(abs / 60000);
+            const gap = abs >= 36 * 3600000 ? `${days} days ${dir}` : abs >= 90 * 60000 ? `${hours} hours ${dir}` : `${mins} min ${dir}`;
+            return `Recorded ${day} at ${time}, ${gap} the other files, so it doesn't overlap them. Is it the wrong file? It's only lined up by its start, so its scores aren't meaningful.`;
+        }
+        function renderClockMismatchWarning() {
+            const box = document.getElementById('syncMismatchWarning');
+            if (!box) return;
+            const items = clockMismatchTracks();
+            box.classList.toggle('hidden', !items.length);
+            if (!items.length) { box.innerHTML = ''; return; }
+            box.innerHTML = `
+                <div class="flex items-start gap-2.5">
+                    <span class="shrink-0 text-amber-500 text-base leading-none mt-0.5">⚠</span>
+                    <div class="min-w-0 flex-1 space-y-2">
+                        <p class="text-xs font-semibold text-amber-700 dark:text-amber-300">${items.length === 1 ? 'One file is from a different session' : 'Some files are from a different session'}</p>
+                        ${items.map(({ t, diffMs }) => `
+                        <div>
+                            <p class="text-xs text-amber-800/90 dark:text-amber-200/90"><strong>${escapeHtml(t.name.split(' (')[0])}:</strong> ${escapeHtml(clockMismatchText(t, diffMs))}</p>
+                            <button type="button" data-remove-mismatch="${t.id}" class="mt-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white bg-amber-500 hover:bg-amber-600 cursor-pointer">Remove this file</button>
+                        </div>`).join('')}
+                    </div>
+                </div>`;
+            box.querySelectorAll('[data-remove-mismatch]').forEach(btn => btn.addEventListener('click', () => {
+                document.querySelector(`.remove-trk-btn[data-id="${btn.dataset.removeMismatch}"]`)?.click();
+            }));
         }
 
         // Update the global Active Sync Status pill in the toolbar
@@ -1494,7 +1554,11 @@
                 return;
             }
 
-            if (state.syncStateMode === 'gps') {
+            renderClockMismatchWarning();
+            if (state.syncStateMode === 'gps' && clockMismatchTracks().length) {
+                pill.textContent = 'Check Files';
+                pillWrap.className = 'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30';
+            } else if (state.syncStateMode === 'gps') {
                 pill.textContent = 'Synced by Clock';
                 pillWrap.className = 'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30';
             } else if (state.syncStateMode === 'reset') {
@@ -1893,6 +1957,27 @@
                 };
             });
 
+            // Stuck readings: the sensor lost contact and the app kept repeating its last value (e.g. a strap taken
+            // off before stopping). Counted when the exact same heart rate runs for 45 s+ (30+ readings) at the very
+            // start or end of the recording, or for 2 min+ anywhere (steady running can hold one value for a minute).
+            // Those readings are dropped so they don't count against other devices.
+            const stuckRuns = [];
+            const firstHr = points.findIndex(p => p.hr != null);
+            let lastHr = points.length - 1; while (lastHr > 0 && points[lastHr].hr == null) lastHr--;
+            for (let i = 0; i < points.length;) {
+                if (points[i].hr == null) { i++; continue; }
+                let j = i;
+                while (j + 1 < points.length && points[j + 1].hr === points[i].hr) j++;
+                const runSec = points[j].elapsedSec - points[i].elapsedSec;
+                const atEdge = i === firstHr || j === lastHr;
+                if (j - i + 1 >= 30 && (runSec >= 120 || (atEdge && runSec >= 45))) {
+                    stuckRuns.push({ bpm: points[i].hr, sec: Math.round(runSec) });
+                    // keep the first reading (it was probably real), drop the repeats
+                    for (let k = i + 1; k <= j; k++) points[k].hr = null;
+                }
+                i = j + 1;
+            }
+
             // Compute summary stats
             const validHR = points.map(p => p.hr).filter(v => v != null);
             const avgHR = timeWeightedAvgHR(points);
@@ -2037,6 +2122,7 @@
                 syncMethod: 'gps',
                 points,
                 dropouts,
+                stuckRuns,
                 stats: {
                     durationSec: totalDurationSec,
                     distanceMeters: totalDistMeters,
@@ -2190,6 +2276,15 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.19',
+                date: '30 Nov 2026',
+                changes: [
+                    'New: Wrong-file warning. If a file was recorded at a different time from the others (e.g. an old export picked by mistake), it is flagged with a Remove button, and the other files still line up by clock.',
+                    'Peak capture now says how many peaks a device missed by 10+ bpm, e.g. "reaches peaks · 2 s late · missed 4 of 12 by 10+ bpm".',
+                    'Stuck readings (the same heart rate for 45 s or more, e.g. a strap taken off before stopping the app) are ignored and noted on the file card.'
+                ]
+            },
             {
                 version: '2.18',
                 date: '26 Nov 2026',
@@ -2595,7 +2690,7 @@
                     delays.push(bestT - t);
                 }
                 const median = v => { const q = v.slice().sort((x, y) => x - y); return q[Math.floor(q.length / 2)]; };
-                if (diffs.length >= 3) peakCapture = { count: diffs.length, diff: Math.round(median(diffs)), delay: Math.round(median(delays)) };
+                if (diffs.length >= 3) peakCapture = { count: diffs.length, diff: Math.round(median(diffs)), delay: Math.round(median(delays)), missed: diffs.filter(d => d <= -10).length };
             }
 
             // Accuracy: how closely B agrees while it has a reading
@@ -2628,12 +2723,14 @@
 
         // "Accuracy 90.4% · Coverage 88.9%" breakdown of the overall match score (null for GPS-only comparisons)
         // Peak capture in words: "7 bpm low · 4 s late" (null when there were too few clear peaks)
-        function peakCaptureText(sim) {
+        function peakCaptureText(sim, withMissed = true) {
             const pc = sim && sim.peakCapture;
             if (!pc) return null;
             const level = Math.abs(pc.diff) <= 2 ? 'reaches peaks' : `${Math.abs(pc.diff)} bpm ${pc.diff < 0 ? 'low' : 'high'}`;
             const timing = Math.abs(pc.delay) <= 1 ? 'on time' : `${Math.abs(pc.delay)} s ${pc.delay > 0 ? 'late' : 'early'}`;
-            return `${level} · ${timing}`;
+            // The typical peak can look fine while a few are badly missed, so say how many fell 10+ bpm short
+            const missed = withMissed && pc.missed ? ` · missed ${pc.missed} of ${pc.count} by 10+ bpm` : '';
+            return `${level} · ${timing}${missed}`;
         }
 
         // "3 dropouts" / "1 dropout"
@@ -3001,10 +3098,22 @@
         }
         // Export windows: one banner listing any devices with a suspicious offset
         function renderExportOffsetWarnings() {
-            const items = state.tracks.filter(t => t.visible).map(t => ({ t, w: offsetSanityCheck(t) })).filter(x => x.w);
+            const mismatches = clockMismatchTracks().filter(m => m.t.visible);
+            const items = state.tracks.filter(t => t.visible && !mismatches.some(m => m.t.id === t.id)).map(t => ({ t, w: offsetSanityCheck(t) })).filter(x => x.w);
             document.querySelectorAll('[data-export-offset-warning]').forEach(box => {
-                box.classList.toggle('hidden', !items.length);
-                if (!items.length) return;
+                box.classList.toggle('hidden', !items.length && !mismatches.length);
+                if (!items.length && !mismatches.length) return;
+                if (!items.length) {
+                    box.innerHTML = `
+                    <div class="flex items-start gap-2.5">
+                        <span class="shrink-0 text-amber-500 text-base leading-none mt-0.5">⚠</span>
+                        <div class="min-w-0 flex-1 space-y-1">
+                            <p class="text-xs font-semibold text-amber-700 dark:text-amber-300">Check the files before exporting</p>
+                            ${mismatches.map(({ t, diffMs }) => `<p class="text-xs text-amber-800/90 dark:text-amber-200/90"><strong>${escapeHtml(t.name.split(' (')[0])}:</strong> ${escapeHtml(clockMismatchText(t, diffMs))}</p>`).join('')}
+                        </div>
+                    </div>`;
+                    return;
+                }
                 box.innerHTML = `
                     <div class="flex items-start gap-2.5">
                         <span class="shrink-0 text-amber-500 text-base leading-none mt-0.5">⚠</span>
@@ -3024,6 +3133,7 @@
         }
 
         function renderFileList() {
+            renderClockMismatchWarning();
             const container = document.getElementById('fileListContainer');
             const badge = document.getElementById('fileCountBadge');
             const clearBtn = document.getElementById('clearAllBtn');
@@ -3053,7 +3163,10 @@
                 const offsetFormatted = `${offsetVal >= 0 ? '+' : ''}${offsetVal}s`;
 
                 let syncMethodBadge = '';
-                if (isHrRef) {
+                const isMismatch = clockMismatchTracks().some(m => m.t.id === trk.id);
+                if (isMismatch) {
+                    syncMethodBadge = `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40">⚠ Different session${isHrRef ? ' · ★ Ref' : ''}</span>`;
+                } else if (isHrRef) {
                     syncMethodBadge = `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">★ Reference Clock (0s)</span>`;
                 } else if (trk.syncMethod === 'gps' || offsetVal === gpsClockDelta) {
                     const sign = gpsClockDelta >= 0 ? '+' : '';
@@ -3091,6 +3204,7 @@
                                     <span>•</span>
                                     <span class="text-violet-500 dark:text-violet-400">Start: ${startUtcStr}</span>
                                 </div>
+                                ${(trk.stuckRuns || []).length ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ ${trk.stuckRuns.map(r => `Stuck at ${r.bpm} bpm for ${formatDuration(r.sec)}`).join(', ')}: sensor probably lost contact, so ${trk.stuckRuns.length === 1 ? 'that part is' : 'those parts are'} ignored.</div>` : ''}
                             </div>
                         </div>
 
@@ -5181,7 +5295,17 @@
 
                     // Peak capture
                     ctx.fillStyle = '#8b5cf6';
-                    ctx.fillText(fitTextWithEllipsis(ctx, peakCaptureText(sim) || '—', cols[6].w), cols[6].x, textY);
+                    // Missed peaks go on a second, smaller line so the column doesn't get cut off
+                    if (sim.peakCapture && sim.peakCapture.missed) {
+                        ctx.fillText(fitTextWithEllipsis(ctx, peakCaptureText(sim, false), cols[6].w), cols[6].x, textY - 7);
+                        ctx.save();
+                        ctx.font = ctx.font.replace(/\d+px/, m => `${Math.round(parseInt(m) * 0.85)}px`);
+                        ctx.fillStyle = '#d97706';
+                        ctx.fillText(fitTextWithEllipsis(ctx, `missed ${sim.peakCapture.missed} of ${sim.peakCapture.count} by 10+ bpm`, cols[6].w), cols[6].x, textY + 9);
+                        ctx.restore();
+                    } else {
+                        ctx.fillText(fitTextWithEllipsis(ctx, peakCaptureText(sim) || '—', cols[6].w), cols[6].x, textY);
+                    }
 
                     // Avg / Peak
                     ctx.fillStyle = textSub;
@@ -5251,7 +5375,7 @@
                     { label: 'MEAN ABS ERROR (MAE)', val: `±${sim.mae} BPM`, sub: `RMSE: ${sim.rmse} BPM`, color: '#f59e0b' },
                     { label: 'WITHIN ±2 BPM', val: `${sim.within2Pct}%`, sub: `Tight Sensor Lock`, color: '#0ea5e9' },
                     { label: 'WITHIN ±5 BPM', val: `${sim.within5Pct}%`, sub: `Clinical / Training Zone`, color: '#14b8a6' },
-                    { label: 'MAX SPIKE DEVIATION', val: `${sim.maxDiff} BPM`, sub: peakCaptureText(sim) ? `Peaks: ${peakCaptureText(sim)}` : `Peak Instant Difference`, color: '#f43f5e' }
+                    { label: 'MAX SPIKE DEVIATION', val: `${sim.maxDiff} BPM`, sub: peakCaptureText(sim) ? `Peaks: ${peakCaptureText(sim, false)}${sim.peakCapture.missed ? ` · ${sim.peakCapture.missed}/${sim.peakCapture.count} missed` : ''}` : `Peak Instant Difference`, color: '#f43f5e' }
                 ];
 
                 const boxW = (W - 184 - 5 * 20) / 6;
