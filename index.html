@@ -393,7 +393,7 @@
                 </div>
 
                 <!-- Comparison Mode Switcher & Pair/Reference Selector -->
-                <div class="flex flex-wrap items-center gap-3 text-xs">
+                <div class="flex flex-wrap items-center gap-3 text-xs min-w-0 max-w-full">
                     <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 font-medium border border-slate-200/60 dark:border-slate-700/60">
                         <button type="button" data-cmode="pairwise" class="comp-mode-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all cursor-pointer">
                             Pairwise (A vs B)
@@ -403,11 +403,11 @@
                         </button>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex flex-wrap items-center gap-2 w-full min-w-0">
                         <span id="compareLabelA" class="text-slate-500 dark:text-slate-400 font-medium">Compare:</span>
-                        <select id="compareSelectA" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
+                        <select id="compareSelectA" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
                         <span id="compareVsLabel" class="text-slate-400 font-bold">vs</span>
-                        <select id="compareSelectB" class="bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
+                        <select id="compareSelectB" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
                     </div>
                 </div>
             </div>
@@ -2276,6 +2276,13 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.20',
+                date: '1 Dec 2026',
+                changes: [
+                    'Fix: long file names in the heart-rate Compare boxes no longer push the page off the side of the screen on phones.'
+                ]
+            },
             {
                 version: '2.19',
                 date: '30 Nov 2026',
