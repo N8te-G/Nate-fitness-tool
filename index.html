@@ -290,6 +290,24 @@
         </div>
     </div>
 
+    <!-- Support prompt: shown on someone's 5th use of the app (and once more later if they tap Maybe later) -->
+    <div id="supportPrompt" role="dialog" aria-labelledby="supportPromptTitle" class="hidden fixed z-50 left-4 right-4 bottom-4 sm:left-auto sm:right-5 sm:bottom-5 sm:w-96" style="margin-bottom: env(safe-area-inset-bottom);">
+        <div class="flex items-start gap-3 p-4 rounded-2xl shadow-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <div class="w-11 h-11 rounded-xl shrink-0 flex items-center justify-center text-xl bg-gradient-to-br from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] shadow-md shadow-rose-500/20" aria-hidden="true">☕</div>
+            <div class="min-w-0 flex-1">
+                <p id="supportPromptTitle" class="text-sm font-semibold text-slate-900 dark:text-white">Enjoying TrueTrace?</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">If you're getting good use out of it, please consider buying me a coffee. It helps cover the running costs and keeps TrueTrace free for everyone. Thanks, Nate</p>
+                <div class="flex items-center gap-2 mt-3">
+                    <a id="supportPromptBuyBtn" href="https://www.buymeacoffee.com/truetrace" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 shadow-sm cursor-pointer">Buy me a coffee</a>
+                    <button id="supportPromptLaterBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">Maybe later</button>
+                </div>
+            </div>
+            <button id="supportPromptCloseBtn" type="button" aria-label="Close" class="shrink-0 -mt-1 -mr-1 p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">
+                <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+        </div>
+    </div>
+
     <!-- Toast Notification Banner -->
     <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
         <div class="flex items-center gap-3 px-4 py-3 rounded-xl shadow-xl bg-slate-900 dark:bg-slate-800 text-white border border-slate-700 text-sm">
@@ -2277,6 +2295,13 @@
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
             {
+                version: '2.21',
+                date: '5 Dec 2026',
+                changes: [
+                    'New: a small, one-off "Enjoying TrueTrace?" note with a Buy me a coffee link, shown on your 5th comparison and at most once more after that.'
+                ]
+            },
+            {
                 version: '2.20',
                 date: '1 Dec 2026',
                 changes: [
@@ -3037,7 +3062,44 @@
         /********************************************************************
          * UI RENDERING & CHART MANAGEMENT
          ********************************************************************/
+        // Support prompt. A "use" is a visit where someone loads 2+ files and gets a comparison (counted once per visit).
+        // Shown a few seconds after the comparison appears on their 5th use. "Maybe later" or closing it asks once
+        // more after 10 further uses; "Buy me a coffee" or the second showing means it never appears again.
+        const SUPPORT_FIRST_USE = 5, SUPPORT_REMIND_AFTER = 10;
+        let supportCountedThisVisit = false;
+        function noteUseForSupportPrompt() {
+            if (supportCountedThisVisit || state.tracks.length < 2) return;
+            supportCountedThisVisit = true;
+            const uses = (parseInt(loadPref('uses'), 10) || 0) + 1;
+            savePref('uses', String(uses));
+            const done = loadPref('supportDone') === '1';
+            const nextAt = parseInt(loadPref('supportNextAt'), 10) || SUPPORT_FIRST_USE;
+            if (done || uses < nextAt) return;
+            const prompt = document.getElementById('supportPrompt');
+            if (!prompt) return;
+            const shownBefore = loadPref('supportShown') === '1';
+            const show = () => {
+                // Don't stack on top of another banner; wait for it to go
+                const busy = ['whatsNewBanner', 'installHint'].some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+                if (busy) { setTimeout(show, 3000); return; }
+                prompt.classList.remove('hidden');
+                savePref('supportShown', '1');
+                // Second showing is the last
+                if (shownBefore) savePref('supportDone', '1'); else savePref('supportNextAt', String(uses + SUPPORT_REMIND_AFTER));
+            };
+            setTimeout(show, 4000);
+        }
+        function initSupportPrompt() {
+            const prompt = document.getElementById('supportPrompt');
+            if (!prompt) return;
+            const hide = () => prompt.classList.add('hidden');
+            document.getElementById('supportPromptBuyBtn')?.addEventListener('click', () => { savePref('supportDone', '1'); hide(); });
+            document.getElementById('supportPromptLaterBtn')?.addEventListener('click', hide);
+            document.getElementById('supportPromptCloseBtn')?.addEventListener('click', hide);
+        }
+
         function updateAllVisuals() {
+            noteUseForSupportPrompt();
             updateSyncStatusPillUI();
             renderFileList();
             renderCompareSelectors();
@@ -7559,6 +7621,7 @@
             initRememberedExportSettings();
             initHrNavigator();
             initWhatsNewBanner();
+            initSupportPrompt();
             initInstallHint();
             if (typeof lucide !== 'undefined') lucide.createIcons();
             initPWAAndOfflineEngine();
