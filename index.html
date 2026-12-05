@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=615a1eb3a9">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=9d8e3a3b61">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -939,6 +939,13 @@
                             <option value="reference">Reference vs All (1 vs Many)</option>
                         </select>
                     </div>
+                    <!-- Pairwise: which two devices (hidden in Reference vs All) -->
+                    <div id="exportPairRow" class="flex flex-wrap items-center gap-1.5 text-xs w-full min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Devices:</span>
+                        <select id="exportPairA" aria-label="Device A" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500 cursor-pointer"></select>
+                        <span class="shrink-0 text-slate-400 font-bold">vs</span>
+                        <select id="exportPairB" aria-label="Device B" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500 cursor-pointer"></select>
+                    </div>
 
                     <!-- Export Theme Toggle -->
                     <div class="flex items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
@@ -1038,6 +1045,13 @@
                             <option value="pairwise">Pairwise (A vs B)</option>
                             <option value="reference">Reference vs All (1 vs Many)</option>
                         </select>
+                    </div>
+                    <!-- Pairwise: which two devices (hidden in Reference vs All) -->
+                    <div id="gpsExportPairRow" class="flex flex-wrap items-center gap-1.5 text-xs w-full min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Devices:</span>
+                        <select id="gpsExportPairA" aria-label="Device A" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"></select>
+                        <span class="shrink-0 text-slate-400 font-bold">vs</span>
+                        <select id="gpsExportPairB" aria-label="Device B" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 focus:ring-violet-500 cursor-pointer"></select>
                     </div>
                     <!-- Map Background Selector (Street Map default — most compatible tile source) -->
                     <div class="flex items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
@@ -2294,6 +2308,13 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.21',
+                date: '5 Dec 2026',
+                changes: [
+                    'Export: in Pairwise mode you can now pick the two devices right in the export window, and the image shows just those two (chart lines, cards and map).'
+                ]
+            },
             {
                 version: '2.20',
                 date: '1 Dec 2026',
@@ -4801,12 +4822,20 @@
             return Math.max(1, Math.min(wanted, maxScale));
         }
 
+        // Pairwise exports show only the two chosen devices (A then B); Reference vs All shows every device.
+        function exportPairOnly(base, idA, idB) {
+            const a = state.tracks.find(t => t.id === idA), b = state.tracks.find(t => t.id === idB);
+            return a && b && a !== b ? [a, b] : base;
+        }
+
         function renderHrExportReportCanvas() {
             const canvas = document.getElementById('exportPreviewCanvas');
             if (!canvas) return;
             const W = 2400; // layout width
             // Device cards wrap onto extra rows when there are too many to read in one row
-            const layoutTrackCount = Math.max(1, (state.tracks.some(t => t.visible) ? state.tracks.filter(t => t.visible) : state.tracks).length);
+            const layoutIsPairwise = (document.getElementById('exportCompareModeSelect')?.value || state.comparisonMode || 'pairwise') !== 'reference';
+            const layoutTrackCount = layoutIsPairwise && state.tracks.length >= 2 ? 2
+                : Math.max(1, (state.tracks.some(t => t.visible) ? state.tracks.filter(t => t.visible) : state.tracks).length);
             const layoutHasSection = document.getElementById('exportRangeSelect')?.value === 'zoom' && !!HR_NAV.win;
             const legendCardGap = 16, legendCardH = 115, minLegendCardW = 380;
             const legendCardsAvailW = (W - 120) - (layoutHasSection ? 640 + legendCardGap : 0);
@@ -4846,7 +4875,8 @@
             ctx.fillRect(0, 0, W, H);
 
             const visibleTracks = state.tracks.filter(t => t.visible);
-            const activeTracks = visibleTracks.length > 0 ? visibleTracks : state.tracks;
+            const activeTracks = isRefMode ? (visibleTracks.length > 0 ? visibleTracks : state.tracks)
+                : exportPairOnly(visibleTracks.length > 0 ? visibleTracks : state.tracks, state.compareIdA || state.referenceTrackId, state.compareIdB);
 
             // Export range: the chart's zoomed section, or the whole workout
             const exportRange = document.getElementById('exportRangeSelect')?.value === 'zoom' && HR_NAV.win ? { ...HR_NAV.win } : null;
@@ -5731,7 +5761,9 @@
 
             const visibleTracks = state.tracks.filter(t => t.visible);
             // GPS report only covers devices that recorded GPS (HR-only straps are left out)
-            const activeTracks = gpsCapableTracks(visibleTracks.length > 0 ? visibleTracks : state.tracks);
+            const gpsBase = gpsCapableTracks(visibleTracks.length > 0 ? visibleTracks : state.tracks);
+            const gpsPair = exportPairOnly(gpsBase, state.gpsCompareIdA || state.gpsReferenceTrackId || state.compareIdA, state.gpsCompareIdB || state.compareIdB);
+            const activeTracks = isRefMode || !gpsPair.every(trackHasGps) ? gpsBase : gpsPair;
             // Dropouts are numbered 1, 2, 3… across all devices (same numbers on the map and in the log);
             // drift hotspots use letters A–D (same letter on the map and on its zoom box)
             const dropoutNo = new Map();
@@ -7373,6 +7405,36 @@
             const closeExportModalBtn = document.getElementById('closeExportModalBtn');
             const downloadExportPngBtn = document.getElementById('downloadExportPngBtn');
 
+            // Export windows: in Pairwise mode, pick the two devices right there. They mirror the page's
+            // Compare boxes (heart rate) and GPS Compare boxes, so the page and the export always agree.
+            const exportPairs = [
+                { prefix: 'export', mode: 'exportCompareModeSelect', pageA: 'compareSelectA', pageB: 'compareSelectB', render: () => renderHrExportReportCanvas() },
+                { prefix: 'gpsExport', mode: 'gpsExportCompareModeSelect', pageA: 'gpsCompareSelectA', pageB: 'gpsCompareSelectB', render: () => renderGpsExportReportCanvas(false) }
+            ];
+            const syncExportPairs = () => exportPairs.forEach(cfg => {
+                const row = document.getElementById(cfg.prefix + 'PairRow');
+                if (!row) return;
+                const pairwise = document.getElementById(cfg.mode)?.value !== 'reference';
+                row.classList.toggle('hidden', !pairwise || state.tracks.length < 2);
+                ['A', 'B'].forEach(k => {
+                    const sel = document.getElementById(cfg.prefix + 'Pair' + k), page = document.getElementById(k === 'A' ? cfg.pageA : cfg.pageB);
+                    if (!sel || !page) return;
+                    sel.innerHTML = page.innerHTML;
+                    sel.value = page.value;
+                });
+            });
+            exportPairs.forEach(cfg => {
+                ['A', 'B'].forEach(k => document.getElementById(cfg.prefix + 'Pair' + k)?.addEventListener('change', e => {
+                    const page = document.getElementById(k === 'A' ? cfg.pageA : cfg.pageB);
+                    if (!page) return;
+                    page.value = e.target.value;
+                    page.dispatchEvent(new Event('change')); // same rules as the page (A and B can't be the same device)
+                    syncExportPairs();
+                    cfg.render();
+                }));
+                document.getElementById(cfg.mode)?.addEventListener('change', syncExportPairs);
+            });
+
             if (openExportModalBtn && exportModal) {
                 openExportModalBtn.addEventListener('click', () => {
                     if (state.tracks.length === 0) {
@@ -7391,6 +7453,7 @@
                         rangeSelect.value = w ? 'zoom' : 'full';
                     }
                     document.querySelectorAll('[data-workout-type]').forEach(o => { o.value = state.workoutType || ''; });
+                    syncExportPairs();
                     renderExportOffsetWarnings();
                     exportModal.classList.remove('hidden');
                     renderHrExportReportCanvas();
@@ -7429,6 +7492,7 @@
                     const gpsModeSelect = document.getElementById('gpsExportCompareModeSelect');
                     if (gpsModeSelect) gpsModeSelect.value = state.comparisonMode;
                     document.querySelectorAll('[data-workout-type]').forEach(o => { o.value = state.workoutType || ''; });
+                    syncExportPairs();
                     renderExportOffsetWarnings();
                     gpsExportModal.classList.remove('hidden');
                     renderGpsExportReportCanvas(false);
