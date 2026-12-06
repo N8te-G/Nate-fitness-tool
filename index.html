@@ -691,6 +691,7 @@
                         <div class="text-[11px] text-slate-500 dark:text-slate-400">Mean / Max Offset</div>
                         <div id="gpsMeanOffset" class="text-sm font-bold font-mono mt-0.5 text-sky-400">—</div>
                         <div id="gpsMaxOffset" class="text-[10px] text-slate-400 font-mono mt-0.5">Max drift: —</div>
+                        <div id="gpsLagNote" class="hidden text-[10px] text-amber-500 font-mono mt-0.5"></div>
                     </div>
                     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-800">
                         <div class="text-[11px] text-slate-500 dark:text-slate-400">Distance A vs B</div>
@@ -2211,8 +2212,39 @@
                 };
             }
 
+            // Route gap: the shortest distance from A's position to B's route (the line through B's fixes) within
+            // ±ROUTE_WINDOW_SEC. This measures how far apart the two routes are, so a device whose position runs a
+            // few seconds behind is not marked as drifting. Timing lag is measured separately (positionLagSec).
+            const ROUTE_WINDOW_SEC = 60;
+            const M_PER_DEG = 111320;
+            function routeGapB(tA, lat, lon) {
+                if (bGpsTimes.length < 2) return null;
+                let lo = 0, hi = bGpsTimes.length - 1;
+                const tStart = tA - ROUTE_WINDOW_SEC;
+                while (lo < hi) { const mid = (lo + hi) >> 1; if (bGpsTimes[mid] < tStart) lo = mid + 1; else hi = mid; }
+                const kx = M_PER_DEG * Math.cos(lat * Math.PI / 180), ky = M_PER_DEG;
+                let best = null;
+                for (let i = Math.max(0, lo - 1); i < bGpsTimes.length && bGpsTimes[i] <= tA + ROUTE_WINDOW_SEC; i++) {
+                    const p1 = gpsPtsB[i];
+                    const x1 = (p1.lon - lon) * kx, y1 = (p1.lat - lat) * ky;
+                    let d = Math.hypot(x1, y1), fLat = p1.lat, fLon = p1.lon;
+                    const p2 = gpsPtsB[i + 1];
+                    if (p2 && bGpsTimes[i + 1] - bGpsTimes[i] <= 8) {
+                        const x2 = (p2.lon - lon) * kx, y2 = (p2.lat - lat) * ky;
+                        const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+                        if (len2 > 0) {
+                            const u = Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / len2));
+                            const ds = Math.hypot(x1 + u * dx, y1 + u * dy);
+                            if (ds < d) { d = ds; fLat = p1.lat + u * (p2.lat - p1.lat); fLon = p1.lon + u * (p2.lon - p1.lon); }
+                        }
+                    }
+                    if (!best || d < best.d) best = { d, lat: fLat, lon: fLon };
+                }
+                return best;
+            }
+
             const gpsOffsetSeries = [];
-            let gpsSumMeters = 0;
+            let gpsSumMeters = 0, sameSumMeters = 0;
             let maxGpsOffset = 0;
             let maxGpsOffsetTimeSec = 0;
             let within5mCount = 0;
@@ -2227,7 +2259,11 @@
                 if (bGpsTimes.length >= 2 && tA >= bGpsTimes[0] && tA <= bGpsTimes[bGpsTimes.length - 1]) gpsCoverageCandidates++;
                 const interpB = interpolateGpsB(tA);
                 if (interpB) {
-                    const offsetM = haversineMeters(pa.lat, pa.lon, interpB.lat, interpB.lon);
+                    const sameM = haversineMeters(pa.lat, pa.lon, interpB.lat, interpB.lon);
+                    const gap = routeGapB(tA, pa.lat, pa.lon);
+                    const offsetM = gap ? Math.min(gap.d, sameM) : sameM;
+                    const nearB = gap && gap.d < sameM ? gap : interpB;
+                    sameSumMeters += sameM;
                     gpsSumMeters += offsetM;
                     if (offsetM > maxGpsOffset) {
                         maxGpsOffset = offsetM;
@@ -2239,10 +2275,11 @@
                         t: tA,
                         distKm: +(pa.distMeters / 1000).toFixed(2),
                         offsetMeters: +offsetM.toFixed(2),
+                        sameMomentMeters: +sameM.toFixed(2),
                         latA: pa.lat,
                         lonA: pa.lon,
-                        latB: interpB.lat,
-                        lonB: interpB.lon
+                        latB: nearB.lat,
+                        lonB: nearB.lon
                     });
                     if (pa.alt != null && interpB.alt != null) {
                         altSumDiff += Math.abs(pa.alt - interpB.alt);
@@ -2253,6 +2290,35 @@
 
             const gpsCount = gpsOffsetSeries.length;
             const meanGpsOffset = gpsCount > 0 ? +(gpsSumMeters / gpsCount).toFixed(1) : null;
+            // Same-moment distance (no allowance for timing lag) - used to check clock offsets
+            const meanSameMomentOffset = gpsCount > 0 ? +(sameSumMeters / gpsCount).toFixed(1) : null;
+
+            // Timing lag: the time shift (s) that brings B's position closest to A's. Positive = B behind A.
+            function bestLag(fromSec, toSec) {
+                const pts = gpsPtsA.filter(p => { const t = p.elapsedSec + offsetA; return t >= fromSec && t <= toSec; });
+                if (pts.length < 60) return null;
+                const step = Math.max(1, Math.floor(pts.length / 400));
+                let best = null;
+                for (let s = -15; s <= 15; s++) {
+                    let sum = 0, n = 0;
+                    for (let k = 0; k < pts.length; k += step) {
+                        const q = interpolateGpsB(pts[k].elapsedSec + offsetA + s);
+                        if (q) { sum += haversineMeters(pts[k].lat, pts[k].lon, q.lat, q.lon); n++; }
+                    }
+                    if (n >= 30 && (!best || sum / n < best.mean)) best = { lag: s, mean: sum / n };
+                }
+                return best ? best.lag : null;
+            }
+            let positionLagSec = null, positionLagStartSec = null;
+            if (gpsCount >= 60) {
+                const t0 = gpsOffsetSeries[0].t, t1 = gpsOffsetSeries[gpsCount - 1].t;
+                positionLagSec = bestLag(t0, t1);
+                if (t1 - t0 >= 900) {
+                    positionLagStartSec = bestLag(t0, t0 + 300);
+                    const rest = bestLag(t0 + 300, t1);
+                    if (rest != null) positionLagSec = rest;
+                }
+            }
 
             let medianGpsOffset = null;
             let p95GpsOffset = null;
@@ -2291,6 +2357,9 @@
                 gpsAccuracyScore,
                 gpsCoveragePct,
                 meanGpsOffset,
+                meanSameMomentOffset,
+                positionLagSec,
+                positionLagStartSec,
                 medianGpsOffset,
                 p95GpsOffset,
                 maxGpsOffset: gpsCount > 0 ? +maxGpsOffset.toFixed(1) : null,
@@ -2304,10 +2373,36 @@
             };
         }
 
+        // Timing lag note: B's position running a few seconds behind (or ahead of) A. Not counted as drift.
+        // Returns null when the lag is under 3 s throughout. long=true names the devices.
+        function gpsLagText(sim, nameA, nameB, long = false) {
+            if (!sim || sim.positionLagSec == null) return null;
+            const lag = sim.positionLagSec, start = sim.positionLagStartSec;
+            const short = n => String(n || '').replace(/\s*\(.*\)\s*$/, '') || n;
+            const dir = v => v > 0 ? 'behind' : 'ahead';
+            const who = long ? `${short(nameB)} ran ` : 'B ';
+            const vs = v => long ? (v > 0 ? ` ${short(nameA)}` : ` of ${short(nameA)}`) : '';
+            const sameDir = start != null && Math.sign(start) === Math.sign(lag);
+            const rest = Math.abs(lag) < 1 ? 'in step after' : `~${Math.abs(lag)} s${sameDir ? '' : ' ' + dir(lag)} after`;
+            if (start != null && Math.abs(start) >= 3 && Math.abs(start - lag) >= 2) {
+                return `${who}~${Math.abs(start)} s ${dir(start)}${vs(start)} at the start, ${rest}`;
+            }
+            if (Math.abs(lag) >= 3) return `${who}~${Math.abs(lag)} s ${dir(lag)}${vs(lag)}`;
+            return null;
+        }
+
         const HR_PAIR_MAX_GAP_SEC = 10;
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.23',
+                date: '6 Dec 2026',
+                changes: [
+                    'GPS drift now measures the gap between the two routes, so a watch whose position runs a few seconds behind is no longer marked as drifting. The A–D drift spots, drift chart, GPS score and offset stats all use the route gap.',
+                    'New timing note: when one device\'s position runs 3 s or more behind (or ahead of) the other, the GPS card and export say so, e.g. "pixel ran ~6 s behind fenix at the start, ~2 s after".'
+                ]
+            },
             {
                 version: '2.22',
                 date: '6 Dec 2026',
@@ -3168,9 +3263,9 @@
             let result = null;
             if (trackHasGps(ref) && trackHasGps(trk)) {
                 const now = computePairwiseGpsStats(ref, at(nowOff)), clock = computePairwiseGpsStats(ref, at(clockOff));
-                if (now && clock && now.meanGpsOffset != null && clock.meanGpsOffset != null &&
-                    now.meanGpsOffset > clock.meanGpsOffset * 2 && now.meanGpsOffset - clock.meanGpsOffset > 15) {
-                    result = { kind: 'gps', now: Math.round(now.meanGpsOffset), clock: Math.round(clock.meanGpsOffset), nowOff, clockOff, unit: 'm' };
+                if (now && clock && now.meanSameMomentOffset != null && clock.meanSameMomentOffset != null &&
+                    now.meanSameMomentOffset > clock.meanSameMomentOffset * 2 && now.meanSameMomentOffset - clock.meanSameMomentOffset > 15) {
+                    result = { kind: 'gps', now: Math.round(now.meanSameMomentOffset), clock: Math.round(clock.meanSameMomentOffset), nowOff, clockOff, unit: 'm' };
                 }
             } else {
                 const now = computePairSimilarity(ref, at(nowOff)), clock = computePairSimilarity(ref, at(clockOff));
@@ -3847,6 +3942,13 @@
                     : 'Within 5m: —';
                 elGpsMean.textContent = gpsSim.meanGpsOffset != null ? `±${gpsSim.meanGpsOffset} m` : '—';
                 elGpsMax.textContent = gpsSim.maxGpsOffset != null ? `Max drift: ${gpsSim.maxGpsOffset} m` : 'Max drift: —';
+                const elLag = document.getElementById('gpsLagNote');
+                if (elLag) {
+                    const lagShort = gpsLagText(gpsSim, gpsTrkA.name, gpsTrkB.name);
+                    elLag.textContent = lagShort ? `Timing: ${lagShort}` : '';
+                    elLag.title = lagShort ? `${gpsLagText(gpsSim, gpsTrkA.name, gpsTrkB.name, true)}. Drift measures the gap between the two routes, so this lag is not counted as drift.` : '';
+                    elLag.classList.toggle('hidden', !lagShort);
+                }
                 elGpsDistCmp.textContent = `${(gpsTrkA.stats.distanceMeters / 1000).toFixed(2)} vs ${(gpsTrkB.stats.distanceMeters / 1000).toFixed(2)} km`;
                 const dSign = gpsSim.distDiffMeters > 0 ? '+' : '';
                 elGpsDistDelta.textContent = `Δ Dist: ${dSign}${gpsSim.distDiffMeters}m (${gpsSim.distDiffPct}%)`;
@@ -6708,18 +6810,24 @@
                 ctx.fillStyle = textMain;
                 ctx.font = 'bold 20px Inter, sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillText('INSTANTANEOUS GPS DRIFT (METERS)', sideLeft + 28, mapCardTop + 42);
+                ctx.fillText('GPS DRIFT: GAP BETWEEN ROUTES (METERS)', sideLeft + 28, mapCardTop + 42);
 
                 ctx.fillStyle = textSub;
                 ctx.font = '500 14px Inter, sans-serif';
                 const driftSubtitle = isRefMode && trkA
-                    ? `Spatial drift of all challengers vs. ★ ${trkA.name}`
-                    : (trkA && trkB ? `Spatial separation between ${trkA.name} & ${trkB.name}` : 'Load 2 tracks to plot GPS separation');
+                    ? `How far each route strays from ★ ${trkA.name}'s route`
+                    : (trkA && trkB ? `Distance between the routes of ${trkA.name} & ${trkB.name}` : 'Load 2 tracks to plot GPS separation');
                 ctx.fillText(
                     fitTextWithEllipsis(ctx, driftSubtitle, sideW - 56),
                     sideLeft + 28,
                     mapCardTop + 66
                 );
+                const lagNote = !isRefMode && trkA && trkB ? gpsLagText(sim, trkA.name, trkB.name, true) : null;
+                if (lagNote) {
+                    ctx.fillStyle = '#f59e0b';
+                    ctx.font = '600 13px Inter, sans-serif';
+                    ctx.fillText(fitTextWithEllipsis(ctx, `⏱ Timing: ${lagNote} (not counted as drift)`, sideW - 56), sideLeft + 28, mapCardTop + 88);
+                }
 
                 const driftCurves = isRefMode
                     ? refComparisons.filter(rc => rc.sim.gpsOffsetSeries && rc.sim.gpsOffsetSeries.length > 2)
@@ -6731,7 +6839,7 @@
                 if (driftCurves.length > 0) {
                     const pL = sideLeft + 68;
                     const pR = sideLeft + sideW - 30;
-                    const pT = mapCardTop + 95;
+                    const pT = mapCardTop + (lagNote ? 114 : 95);
                     const pB = mapCardTop + driftCardH - 52;
                     const pW = pR - pL;
                     const pH = pB - pT;
