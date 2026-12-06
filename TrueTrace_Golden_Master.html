@@ -2998,6 +2998,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
             {
+                version: '2.22',
+                date: '6 Dec 2026',
+                changes: [
+                    'Faster export windows: typing a title no longer stalls the keyboard (the preview redraws when you pause), and each drop-down or tick box now redraws the preview once instead of twice.'
+                ]
+            },
+            {
                 version: '2.21',
                 date: '5 Dec 2026',
                 changes: [
@@ -8056,11 +8063,36 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 });
             }
 
+            // Export previews take a moment to redraw (thousands of points at high resolution), so while typing in a
+            // text box the preview redraws once you pause rather than on every key. Drop-downs and tick boxes redraw
+            // straight away, once (they fire both "input" and "change", so only "change" is used for them).
+            const redrawExportsSoon = (() => {
+                let timer = null;
+                return (immediate = false) => {
+                    clearTimeout(timer);
+                    const run = () => {
+                        if (!document.getElementById('exportModal')?.classList.contains('hidden')) renderHrExportReportCanvas();
+                        if (!document.getElementById('gpsExportModal')?.classList.contains('hidden')) renderGpsExportReportCanvas(false);
+                    };
+                    if (immediate) run(); else timer = setTimeout(run, 350);
+                };
+            })();
+            const watchExportControl = (el, render) => {
+                if (!el) return;
+                if (el.tagName === 'INPUT' && el.type === 'text') {
+                    let timer = null;
+                    el.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(render, 350); });
+                    el.addEventListener('change', () => { clearTimeout(timer); render(); });
+                } else {
+                    el.addEventListener('change', render);
+                }
+            };
+
             // Workout type pickers: a normal dropdown next to each box (works on every phone), filling the box
             document.querySelectorAll('[data-workout-pick]').forEach(sel => {
                 sel.addEventListener('change', () => {
                     const inp = sel.parentElement.querySelector('[data-workout-type]');
-                    if (sel.value && inp) { inp.value = sel.value; inp.dispatchEvent(new Event('input', { bubbles: true })); }
+                    if (sel.value && inp) { inp.value = sel.value; inp.dispatchEvent(new Event('input', { bubbles: true })); redrawExportsSoon(true); }
                     sel.value = '';
                 });
             });
@@ -8070,8 +8102,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 inp.addEventListener('input', () => {
                     state.workoutType = inp.value;
                     document.querySelectorAll('[data-workout-type]').forEach(o => { if (o !== inp) o.value = inp.value; });
-                    if (!document.getElementById('exportModal')?.classList.contains('hidden')) renderHrExportReportCanvas();
-                    if (!document.getElementById('gpsExportModal')?.classList.contains('hidden')) renderGpsExportReportCanvas(false);
+                    redrawExportsSoon();
                 });
             });
 
@@ -8159,11 +8190,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 });
             }
             ['exportTitleInput', 'exportCompareModeSelect', 'exportThemeSelect', 'exportRangeSelect', 'exportResolutionSelect', 'exportDensitySelect', 'exportIncludeDelta'].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) {
-                    el.addEventListener('input', () => renderHrExportReportCanvas());
-                    el.addEventListener('change', () => renderHrExportReportCanvas());
-                }
+                watchExportControl(document.getElementById(id), () => renderHrExportReportCanvas());
             });
 
             // High-Resolution GPS Export Modal Controls
@@ -8208,11 +8235,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
                 'gpsExportShowOffsetChart',
                 'gpsExportShowZoomBoxes'
             ].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) {
-                    el.addEventListener('input', () => renderGpsExportReportCanvas(false));
-                    el.addEventListener('change', () => renderGpsExportReportCanvas(false));
-                }
+                watchExportControl(document.getElementById(id), () => renderGpsExportReportCanvas(false));
             });
         }
 
