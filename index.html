@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=9d8e3a3b61">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=0eb37316e5">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1876,6 +1876,14 @@
                     creatorName = cNameNode.textContent.trim();
                 }
             }
+            // Firmware version, when the file records it (Garmin TCX: Creator > Version > VersionMajor/Minor)
+            let fileFirmware = null;
+            const versionNode = creatorNode ? getChildByLocalName(creatorNode, 'Version') : null;
+            if (versionNode) {
+                const maj = parseInt((getChildByLocalName(versionNode, 'VersionMajor') || {}).textContent, 10);
+                const min = parseInt((getChildByLocalName(versionNode, 'VersionMinor') || {}).textContent, 10);
+                if (Number.isFinite(maj) && Number.isFinite(min) && (maj > 0 || min > 0)) fileFirmware = `${maj}.${String(min).padStart(2, '0')}`;
+            }
             if (!creatorName) {
                 const trkElement = xmlDoc.getElementsByTagName('trk')[0];
                 const gpxTrkName = trkElement ? getChildByLocalName(trkElement, 'name') : null;
@@ -2147,6 +2155,10 @@
                 id,
                 name: creatorName ? `${baseLabel} (${creatorName})` : baseLabel,
                 fileName,
+                deviceModel: creatorName || null,
+                // Firmware: from the file if it has it, otherwise the last version typed for this device model
+                firmware: fileFirmware || (creatorName ? loadPref('fw.' + creatorName) : null) || '',
+                firmwareFromFile: !!fileFirmware,
                 color,
                 visible: true,
                 startTimeMs: hasValidUtcClock ? firstTime : null,
@@ -2391,10 +2403,37 @@
             return null;
         }
 
+        // Firmware tag for export cards: draws a small "FW x.y" pill right-aligned at (rightX, baselineY)
+        // and returns its width (0 when the device has no firmware set), so the name can be shortened to fit.
+        function drawFirmwarePill(ctx, trk, rightX, baselineY, color, measureOnly = false) {
+            const fw = trk && trk.firmware ? String(trk.firmware).trim() : '';
+            if (!fw) return 0;
+            ctx.save();
+            ctx.font = '600 13px JetBrains Mono, monospace';
+            const label = fitTextWithEllipsis(ctx, `FW ${fw.replace(/^(fw|firmware)\s*/i, '')}`, 170);
+            const w = ctx.measureText(label).width + 18;
+            if (!measureOnly) {
+                drawRoundedRect(ctx, rightX - w, baselineY - 17, w, 23, 7);
+                ctx.globalAlpha = 0.14; ctx.fillStyle = color; ctx.fill();
+                ctx.globalAlpha = 0.55; ctx.lineWidth = 1; ctx.strokeStyle = color; ctx.stroke();
+                ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.textAlign = 'left';
+                ctx.fillText(label, rightX - w + 9, baselineY);
+            }
+            ctx.restore();
+            return w + 10;
+        }
+
         const HR_PAIR_MAX_GAP_SEC = 10;
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.24',
+                date: '8 Dec 2026',
+                changes: [
+                    'Firmware versions: each device card has a Firmware box, and the version appears as a small "FW" tag next to the device name on the heart-rate and GPS exports. It\'s filled in from the file when the file records it (e.g. Garmin), and the last version you typed is remembered for that watch model.'
+                ]
+            },
             {
                 version: '2.23',
                 date: '6 Dec 2026',
@@ -3389,6 +3428,12 @@
                                     <span>•</span>
                                     <span class="text-violet-500 dark:text-violet-400">Start: ${startUtcStr}</span>
                                 </div>
+                                <div>
+                                    <label class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400" title="Firmware version (shown on exported charts)${trk.firmwareFromFile ? '. Read from the file; edit if it\'s wrong.' : ''}">
+                                        <span>Firmware</span>
+                                        <input type="text" value="${escapeHtml(trk.firmware || '')}" data-id="${trk.id}" placeholder="add version" maxlength="24" class="fw-input w-[110px] font-mono text-[11px] px-1.5 py-0.5 rounded border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:border-rose-500 focus:border-solid focus:outline-none" />
+                                    </label>
+                                </div>
                                 ${(trk.stuckRuns || []).length ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ ${trk.stuckRuns.map(r => `Stuck at ${r.bpm} bpm for ${formatDuration(r.sec)}`).join(', ')}: sensor probably lost contact, so ${trk.stuckRuns.length === 1 ? 'that part is' : 'those parts are'} ignored.</div>` : ''}
                             </div>
                         </div>
@@ -3475,6 +3520,17 @@
                         trk.name = e.target.value.trim();
                         updateAllVisuals();
                     }
+                });
+            });
+
+            container.querySelectorAll('.fw-input').forEach(inp => {
+                inp.addEventListener('change', e => {
+                    const trk = state.tracks.find(t => t.id === e.target.dataset.id);
+                    if (!trk) return;
+                    trk.firmware = e.target.value.trim().slice(0, 24);
+                    trk.firmwareFromFile = false;
+                    // Remember it for this device model, so the next file from the same watch is pre-filled
+                    if (trk.deviceModel && trk.firmware) savePref('fw.' + trk.deviceModel, trk.firmware);
                 });
             });
 
@@ -5063,7 +5119,10 @@
                 ctx.fillStyle = textMain;
                 ctx.font = 'bold 20px Inter, system-ui, sans-serif';
                 const prefixTag = (trkA && trk.id === trkA.id) ? '★ HR REF: ' : '';
-                const dispName = fitTextWithEllipsis(ctx, prefixTag + trk.name, trackCardW - 52);
+                const fwW = drawFirmwarePill(ctx, trk, cx + trackCardW - 16, cardTop + 44, textSub);
+                ctx.fillStyle = textMain;
+                ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+                const dispName = fitTextWithEllipsis(ctx, prefixTag + trk.name, trackCardW - 52 - fwW);
                 ctx.fillText(dispName, cx + 38, cardTop + 45);
 
                 // Device stats line 1
@@ -6153,7 +6212,10 @@
                 ctx.fillStyle = textMain;
                 ctx.font = 'bold 20px Inter, system-ui, sans-serif';
                 const prefixTag = (trkA && trk.id === trkA.id) ? '★ GPS REF: ' : '';
-                const dispName = fitTextWithEllipsis(ctx, prefixTag + trk.name, cardW - 52);
+                const fwW = drawFirmwarePill(ctx, trk, cx + cardW - 16, legendTop + 43, textSub);
+                ctx.fillStyle = textMain;
+                ctx.font = 'bold 20px Inter, system-ui, sans-serif';
+                const dispName = fitTextWithEllipsis(ctx, prefixTag + trk.name, cardW - 52 - fwW);
                 ctx.fillText(dispName, cx + 38, legendTop + 44);
 
                 // Line 1: Distance, its difference from the GPS reference (highlighted), then GPS fixes & lock
