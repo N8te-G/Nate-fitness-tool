@@ -1884,6 +1884,10 @@
                 const min = parseInt((getChildByLocalName(versionNode, 'VersionMinor') || {}).textContent, 10);
                 if (Number.isFinite(maj) && Number.isFinite(min) && (maj > 0 || min > 0)) fileFirmware = `${maj}.${String(min).padStart(2, '0')}`;
             }
+            // Serial number (Garmin TCX: Creator > UnitId; 0 = not recorded)
+            const unitIdNode = creatorNode ? getChildByLocalName(creatorNode, 'UnitId') : null;
+            const unitId = unitIdNode ? unitIdNode.textContent.trim() : '';
+            const deviceSerial = /^[1-9]\d*$/.test(unitId) ? unitId : null;
             if (!creatorName) {
                 const trkElement = xmlDoc.getElementsByTagName('trk')[0];
                 const gpxTrkName = trkElement ? getChildByLocalName(trkElement, 'name') : null;
@@ -2156,9 +2160,10 @@
                 name: creatorName ? `${baseLabel} (${creatorName})` : baseLabel,
                 fileName,
                 deviceModel: creatorName || null,
-                // Firmware: from the file if it has it, otherwise the last version typed for this device model
-                firmware: fileFirmware || (creatorName ? loadPref('fw.' + creatorName) : null) || '',
-                firmwareFromFile: !!fileFirmware,
+                deviceSerial,
+                // Firmware: from the file if it has it, otherwise remembered (see recallFirmware)
+                firmware: fileFirmware || '',
+                firmwareSource: fileFirmware ? 'file' : '',
                 color,
                 visible: true,
                 startTimeMs: hasValidUtcClock ? firstTime : null,
@@ -2403,6 +2408,40 @@
             return null;
         }
 
+        // ===== Remembered firmware =====
+        // A typed version is saved under every identity the device has: its serial number (if the file records one),
+        // the name you've given it (e.g. "pixel5-B") and its model. A new file is matched on the most specific one.
+        function firmwareDeviceLabel(trk) {
+            return String(trk.name || '').replace(/\s*\([^()]*\)\s*$/, '').trim().toLowerCase();
+        }
+        function firmwareKeys(trk) {
+            const keys = [];
+            if (trk.deviceSerial) keys.push({ key: 'fw.sn.' + trk.deviceSerial, source: 'serial' });
+            const label = firmwareDeviceLabel(trk);
+            if (label) keys.push({ key: 'fw.name.' + (trk.deviceModel || '') + '|' + label, source: 'name' });
+            if (trk.deviceModel) keys.push({ key: 'fw.' + trk.deviceModel, source: 'model' });
+            return keys;
+        }
+        function recallFirmware(trk) {
+            if (trk.firmwareSource === 'file' || trk.firmwareSource === 'typed') return;
+            for (const k of firmwareKeys(trk)) {
+                const v = loadPref(k.key);
+                if (v) { trk.firmware = v; trk.firmwareSource = k.source; return; }
+            }
+            trk.firmware = ''; trk.firmwareSource = '';
+        }
+        function rememberFirmware(trk) {
+            if (!trk.firmware) return;
+            firmwareKeys(trk).forEach(k => savePref(k.key, trk.firmware));
+        }
+        const FIRMWARE_SOURCE_TEXT = {
+            file: ['from file', 'Read from the file; edit if it\'s wrong.'],
+            serial: ['this watch', 'Remembered for this exact watch (matched by its serial number).'],
+            name: ['by name', 'Remembered for a device with this name.'],
+            model: ['by model', 'Remembered for this model. If you test two of the same model, give them different names (e.g. pixel5-A, pixel5-B) so each keeps its own firmware.'],
+            typed: ['saved', 'Saved for this device.']
+        };
+
         // Firmware tag for export cards: draws a small "FW x.y" pill right-aligned at (rightX, baselineY)
         // and returns its width (0 when the device has no firmware set), so the name can be shortened to fit.
         function drawFirmwarePill(ctx, trk, rightX, baselineY, color, measureOnly = false) {
@@ -2427,6 +2466,13 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.25',
+                date: '8 Dec 2026',
+                changes: [
+                    'Firmware is now remembered per watch, not just per model: by serial number when the file has one, then by the name you give the device, then by model. Two of the same watch (e.g. pixel5-A and pixel5-B) each keep their own firmware, and a small note beside the box shows how it was matched.'
+                ]
+            },
             {
                 version: '2.24',
                 date: '8 Dec 2026',
@@ -3429,9 +3475,10 @@
                                     <span class="text-violet-500 dark:text-violet-400">Start: ${startUtcStr}</span>
                                 </div>
                                 <div>
-                                    <label class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400" title="Firmware version (shown on exported charts)${trk.firmwareFromFile ? '. Read from the file; edit if it\'s wrong.' : ''}">
+                                    <label class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400" title="Firmware version (shown on exported charts)${FIRMWARE_SOURCE_TEXT[trk.firmwareSource] ? '. ' + FIRMWARE_SOURCE_TEXT[trk.firmwareSource][1] : ''}">
                                         <span>Firmware</span>
                                         <input type="text" value="${escapeHtml(trk.firmware || '')}" data-id="${trk.id}" placeholder="add version" maxlength="24" class="fw-input w-[110px] font-mono text-[11px] px-1.5 py-0.5 rounded border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:border-rose-500 focus:border-solid focus:outline-none" />
+                                        ${trk.firmware && FIRMWARE_SOURCE_TEXT[trk.firmwareSource] ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">${FIRMWARE_SOURCE_TEXT[trk.firmwareSource][0]}</span>` : ''}
                                     </label>
                                 </div>
                                 ${(trk.stuckRuns || []).length ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ ${trk.stuckRuns.map(r => `Stuck at ${r.bpm} bpm for ${formatDuration(r.sec)}`).join(', ')}: sensor probably lost contact, so ${trk.stuckRuns.length === 1 ? 'that part is' : 'those parts are'} ignored.</div>` : ''}
@@ -3518,6 +3565,7 @@
                     const trk = state.tracks.find(t => t.id === e.target.dataset.id);
                     if (trk && e.target.value.trim()) {
                         trk.name = e.target.value.trim();
+                        recallFirmware(trk); // a new name may match firmware remembered for that name
                         updateAllVisuals();
                     }
                 });
@@ -3528,9 +3576,10 @@
                     const trk = state.tracks.find(t => t.id === e.target.dataset.id);
                     if (!trk) return;
                     trk.firmware = e.target.value.trim().slice(0, 24);
-                    trk.firmwareFromFile = false;
-                    // Remember it for this device model, so the next file from the same watch is pre-filled
-                    if (trk.deviceModel && trk.firmware) savePref('fw.' + trk.deviceModel, trk.firmware);
+                    trk.firmwareSource = trk.firmware ? 'typed' : '';
+                    // Remember it for this watch (serial), its name and its model, so the next file is pre-filled
+                    rememberFirmware(trk);
+                    renderFileList();
                 });
             });
 
@@ -7324,6 +7373,7 @@
                     try {
                         const xmlText = await readFileAsText(file);
                         const track = parseActivityXML(xmlText, file.name);
+                        recallFirmware(track);
                         state.tracks.push(track);
                         loadedCount++;
                         lastLoadedName = track.name;
