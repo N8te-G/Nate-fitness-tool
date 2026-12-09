@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=0eb37316e5">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=d2a24d0868">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,6 +73,7 @@
             "maximize-2": [["path",{"d":"M15 3h6v6"}],["path",{"d":"m21 3-7 7"}],["path",{"d":"m3 21 7-7"}],["path",{"d":"M9 21H3v-6"}]],
             "moon": [["path",{"d":"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"}]],
             "mountain": [["path",{"d":"m8 3 4 8 5-5 5 15H2L8 3z"}]],
+            "flame": [["path",{"d":"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"}]],
             "route": [["circle",{"cx":"6","cy":"19","r":"3"}],["path",{"d":"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"}],["circle",{"cx":"18","cy":"5","r":"3"}]],
             "history": [["path",{"d":"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}],["path",{"d":"M3 3v5h5"}],["path",{"d":"M12 7v5l4 2"}]],
             "rotate-ccw": [["path",{"d":"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}],["path",{"d":"M3 3v5h5"}]],
@@ -830,6 +831,47 @@
             </div>
         </section>
 
+        <!-- Calorie Comparison -->
+        <section class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="flame" class="w-4 h-4 text-orange-500"></i>
+                        <h2 class="text-base font-bold">Calorie Comparison (kcal)</h2>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Calories each device recorded for the whole workout. Each device estimates these its own way, so none is treated as the reference.
+                    </p>
+                </div>
+                <button id="openCalExportModalBtn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
+                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                    <span>Export</span>
+                </button>
+            </div>
+            <div id="calorieEmpty" class="hidden py-8 text-center text-sm text-slate-400">None of the loaded files include calories.</div>
+            <div id="calorieChartWrap" class="relative w-full" style="height: 160px;">
+                <canvas id="calorieChartCanvas"></canvas>
+            </div>
+            <p id="calorieMissing" class="hidden text-[11px] text-slate-500 dark:text-slate-400"></p>
+            <div id="calorieStats" class="grid grid-cols-3 gap-2 pt-1 text-center">
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Highest</div>
+                    <div id="calHigh" class="text-sm font-bold font-mono mt-0.5">—</div>
+                    <div id="calHighName" class="text-[10px] text-slate-400 font-mono mt-0.5 truncate">—</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Lowest</div>
+                    <div id="calLow" class="text-sm font-bold font-mono mt-0.5">—</div>
+                    <div id="calLowName" class="text-[10px] text-slate-400 font-mono mt-0.5 truncate">—</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Spread</div>
+                    <div id="calSpread" class="text-sm font-bold font-mono mt-0.5 text-orange-500">—</div>
+                    <div id="calSpreadPct" class="text-[10px] text-slate-400 font-mono mt-0.5">—</div>
+                </div>
+            </div>
+        </section>
+
         <!-- Summary Comparison Table -->
         <section class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
             <div class="flex items-center gap-2 mb-4">
@@ -1000,6 +1042,62 @@
             <!-- Live High-Res Preview Canvas Container -->
             <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 flex items-center justify-center max-h-[62vh]">
                 <canvas id="exportPreviewCanvas" width="2400" height="1500" class="w-full h-auto max-h-[60vh] object-contain"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calorie Comparison Image Export Modal -->
+    <div id="calExportModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-5xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-8">
+            <div class="flex items-start sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+                        <i data-lucide="flame" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="text-sm sm:text-base font-bold">Export Calorie Comparison (PNG)</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">The calories each device recorded, side by side</p>
+                    </div>
+                </div>
+                <button id="closeCalExportModalBtn" class="shrink-0 -mt-1 -mr-1 sm:mt-0 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:flex-1 min-w-0">
+                    <div class="flex items-center gap-2 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Title:</span>
+                        <input id="calExportTitleInput" type="text" value="Calorie Comparison" placeholder="e.g. Calorie Comparison" class="flex-1 sm:flex-none min-w-0 sm:w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                    </div>
+                    <div class="flex items-center gap-2 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Workout:</span>
+                        <div class="relative flex-1 sm:flex-none min-w-0 sm:w-44"><input id="calExportWorkoutTypeInput" data-workout-type type="text" maxlength="40" placeholder="Type or pick" autocomplete="off" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-2.5 pr-10 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" /><select data-workout-pick aria-label="Pick a workout type" class="absolute inset-y-0 right-0 w-10 opacity-0 cursor-pointer"><option value="">Pick a workout type</option><option value="Easy run">Easy run</option><option value="Long run">Long run</option><option value="Tempo run">Tempo run</option><option value="Intervals">Intervals</option><option value="Race">Race</option><option value="Treadmill">Treadmill</option><option value="Strength">Strength</option><option value="Cycling">Cycling</option><option value="Indoor cycling">Indoor cycling</option><option value="Walk">Walk</option><option value="Hike">Hike</option><option value="Swim">Swim</option></select><svg aria-hidden="true" viewBox="0 0 24 24" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Style:</span>
+                        <select id="calExportThemeSelect" class="flex-1 sm:flex-none min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none">
+                            <option value="dark">Dark Studio Theme</option>
+                            <option value="light">Clean White Paper Theme</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Resolution:</span>
+                        <select id="calExportResolutionSelect" class="flex-1 sm:flex-none min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none cursor-pointer">
+                            <option value="1" selected>Standard (1×)</option>
+                            <option value="1.5">High (1.5×)</option>
+                            <option value="2">Maximum (2×)</option>
+                        </select>
+                    </div>
+                </div>
+                <button id="downloadCalExportPngBtn" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-md shadow-rose-500/25 transition-all cursor-pointer">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Download PNG Image</span>
+                </button>
+            </div>
+
+            <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 flex items-center justify-center max-h-[62vh]">
+                <canvas id="calExportPreviewCanvas" width="2400" height="900" class="w-full h-auto max-h-[60vh] object-contain"></canvas>
             </div>
         </div>
     </div>
@@ -1407,7 +1505,7 @@
             // Long device names are shortened in every chart legend so they fit on a phone
             const defaultLegendLabels = Chart.defaults.plugins.legend.labels.generateLabels;
             Chart.defaults.plugins.legend.labels.generateLabels = chart => defaultLegendLabels(chart)
-                .map(l => ({ ...l, text: l.text.length > 30 ? l.text.slice(0, 29) + '…' : l.text }));
+                .map(l => ({ ...l, text: (l.text || '').length > 30 ? l.text.slice(0, 29) + '…' : l.text }));
             // Every chart: the pop-up / readout goes away as soon as the finger is lifted
             // After a quick tap, phones also send pretend mouse events (move / click) at the same spot.
             // Charts would treat those as a hovering mouse and bring the pop-up straight back, so ignore them.
@@ -1899,6 +1997,15 @@
             const allNodes = xmlDoc.getElementsByTagName('*');
             const rawPoints = [];
 
+            // Calories: TCX stores a total per lap (no per-second data), so sum the laps. 0 = not recorded.
+            let lapCalories = 0;
+            for (const n of allNodes) {
+                if (n.localName === 'Calories' && n.parentNode && n.parentNode.localName === 'Lap') {
+                    const v = parseFloat(n.textContent);
+                    if (Number.isFinite(v) && v > 0) lapCalories += v;
+                }
+            }
+
             // Detect TCX Trackpoints or GPX trkpt / rtept (namespace-agnostic)
             for (let i = 0; i < allNodes.length; i++) {
                 const node = allNodes[i];
@@ -2175,6 +2282,7 @@
                 stuckRuns,
                 stats: {
                     durationSec: totalDurationSec,
+                    calories: lapCalories > 0 ? Math.round(lapCalories) : null,
                     distanceMeters: totalDistMeters,
                     avgHR,
                     maxHR,
@@ -2466,6 +2574,14 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.26',
+                date: '9 Dec 2026',
+                changes: [
+                    'New Calorie Comparison section: a bar for each device showing the calories it recorded and its kcal per minute, with the highest, lowest and spread. No device is treated as the reference, as each estimates calories its own way.',
+                    'New calorie export: an Export button on the section saves the comparison as its own image (dark or light), with the same workout date and type as the other exports.'
+                ]
+            },
             {
                 version: '2.25',
                 date: '8 Dec 2026',
@@ -4573,6 +4689,103 @@
             });
 
             renderDistanceCharts(visibleTracks, { gridColor, textColor, clockBase });
+            renderCalorieChart(visibleTracks, { gridColor, textColor });
+        }
+
+        // Calories per device: a simple bar each (TCX only stores lap totals, so there is no over-time line).
+        function renderCalorieChart(visibleTracks, { gridColor, textColor }) {
+            if (state.calChart) { state.calChart.destroy(); state.calChart = null; }
+            const wrap = document.getElementById('calorieChartWrap');
+            if (!wrap) return;
+            const withCal = visibleTracks.filter(t => t.stats.calories).sort((a, b) => b.stats.calories - a.stats.calories);
+            const without = visibleTracks.filter(t => !t.stats.calories);
+            const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+            const shortName = t => t.name.replace(/\s*\([^()]*\)\s*$/, '') || t.name;
+            document.getElementById('calorieEmpty').classList.toggle('hidden', withCal.length > 0 || visibleTracks.length === 0);
+            wrap.classList.toggle('hidden', withCal.length === 0);
+            document.getElementById('calorieStats').classList.toggle('hidden', withCal.length < 2);
+            const missEl = document.getElementById('calorieMissing');
+            missEl.classList.toggle('hidden', !(withCal.length && without.length));
+            missEl.textContent = without.length ? `No calories in the file: ${without.map(shortName).join(', ')}` : '';
+            if (withCal.length === 0) return;
+
+            const sorted = withCal.slice().sort((a, b) => b.stats.calories - a.stats.calories);
+            const hi = sorted[0], lo = sorted[sorted.length - 1];
+            setText('calHigh', `${hi.stats.calories} kcal`); setText('calHighName', shortName(hi));
+            setText('calLow', `${lo.stats.calories} kcal`); setText('calLowName', shortName(lo));
+            const spread = hi.stats.calories - lo.stats.calories;
+            setText('calSpread', `${spread} kcal`);
+            setText('calSpreadPct', `${Math.round(spread / lo.stats.calories * 100)}% above lowest`);
+
+            wrap.style.height = `${Math.max(110, withCal.length * 46 + 40)}px`;
+            const perMin = t => t.stats.durationSec > 0 ? (t.stats.calories / (t.stats.durationSec / 60)) : null;
+            const maxCal = hi.stats.calories;
+            const barLabels = {
+                id: 'calBarLabels',
+                afterDatasetsDraw(chart) {
+                    const { ctx } = chart;
+                    const meta = chart.getDatasetMeta(0);
+                    ctx.save();
+                    ctx.textBaseline = 'middle';
+                    meta.data.forEach((bar, i) => {
+                        const t = withCal[i];
+                        const pm = perMin(t);
+                        ctx.font = 'bold 12px JetBrains Mono, monospace';
+                        ctx.fillStyle = textColor;
+                        const main = `${t.stats.calories} kcal`;
+                        ctx.fillText(main, bar.x + 8, bar.y);
+                        if (pm != null) {
+                            const w = ctx.measureText(main).width;
+                            ctx.font = '11px JetBrains Mono, monospace';
+                            if (bar.x + 14 + w + ctx.measureText(`· ${pm.toFixed(1)}/min`).width > chart.width - 2) return;
+                            ctx.globalAlpha = 0.7;
+                            ctx.fillText(`· ${pm.toFixed(1)}/min`, bar.x + 14 + w, bar.y);
+                            ctx.globalAlpha = 1;
+                        }
+                    });
+                    ctx.restore();
+                }
+            };
+            state.calChart = new Chart(document.getElementById('calorieChartCanvas').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: withCal.map(t => { const n = shortName(t); return n.length > 14 ? n.slice(0, 13) + '…' : n; }),
+                    datasets: [{
+                        label: 'Calories',
+                        data: withCal.map(t => t.stats.calories),
+                        backgroundColor: withCal.map(t => t.color + 'cc'),
+                        borderColor: withCal.map(t => t.color),
+                        borderWidth: 1.5,
+                        borderRadius: 6,
+                        barThickness: 26
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    animation: false,
+                    layout: { padding: { right: 8 } },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                title: items => withCal[items[0].dataIndex].name,
+                                label: item => {
+                                    const t = withCal[item.dataIndex], pm = perMin(t);
+                                    return `${t.stats.calories} kcal over ${formatDuration(t.stats.durationSec)}${pm != null ? ` (${pm.toFixed(1)} kcal/min)` : ''}`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        // Extra room on the right for the value labels
+                        x: { beginAtZero: true, suggestedMax: maxCal * (wrap.clientWidth < 520 ? 1.75 : 1.45), grid: { color: gridColor }, ticks: { color: textColor, maxTicksLimit: 6 } },
+                        y: { grid: { display: false }, ticks: { color: textColor, font: { weight: '600' } } }
+                    }
+                },
+                plugins: [barLabels]
+            });
         }
 
         // Distance over time per device, plus each device's gap vs the GPS reference.
@@ -5767,6 +5980,142 @@
             } catch (err) {
                 console.error('HR Report PNG export error:', err);
                 showToast('Error generating HR Report PNG: ' + err.message);
+            }
+        }
+
+        // ===== Calorie Comparison export: one bar per device (no reference - every device estimates its own way) =====
+        function renderCalExportCanvas() {
+            const canvas = document.getElementById('calExportPreviewCanvas');
+            if (!canvas) return;
+            const visible = state.tracks.filter(t => t.visible);
+            const tracks = (visible.length ? visible : state.tracks);
+            const withCal = tracks.filter(t => t.stats.calories).sort((a, b) => b.stats.calories - a.stats.calories);
+            const without = tracks.filter(t => !t.stats.calories);
+            const isDark = (document.getElementById('calExportThemeSelect')?.value || 'dark') === 'dark';
+            const customTitle = (document.getElementById('calExportTitleInput')?.value || '').trim();
+
+            const W = 2400, rowH = 104, rowGap = 18;
+            const barsTop = 190, barsPadTop = 92;
+            const barsH = barsPadTop + Math.max(1, withCal.length) * (rowH + rowGap) - rowGap + 40;
+            const kpiTop = barsTop + barsH + 28, kpiH = 150;
+            const noteY = kpiTop + kpiH + 52;
+            const H = noteY + (without.length ? 40 : 0) + 90;
+            const scale = getExportScale('calExportResolutionSelect', W, H);
+            canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+            const bgPrimary = isDark ? '#090d16' : '#f8fafc';
+            const bgCard = isDark ? '#111827' : '#ffffff';
+            const borderCard = isDark ? '#1e293b' : '#e2e8f0';
+            const textMain = isDark ? '#f8fafc' : '#0f172a';
+            const textSub = isDark ? '#94a3b8' : '#64748b';
+            const gridLine = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(100, 116, 139, 0.16)';
+            ctx.fillStyle = bgPrimary; ctx.fillRect(0, 0, W, H);
+
+            // Header (same as the other exports)
+            const logo = 76, headerTextX = 60 + logo + 22;
+            drawAppLogo(ctx, 60, 40, logo, 17);
+            const badgeW = drawExportWorkoutBadge(ctx, W - 60, 34, 90, workoutDateLabel(withCal[0] || tracks[0]), workoutType(), isDark, textMain);
+            const headerMaxW = W - headerTextX - 60 - (badgeW ? badgeW + 40 : 0);
+            drawExportTitle(ctx, customTitle, headerTextX, 74, headerMaxW, isDark, textMain);
+            drawExportSubheader(ctx, APP_URL_LABEL,
+                `Devices: ${tracks.length}  •  Whole workout  •  Calories as recorded by each device`,
+                headerTextX, 110, headerMaxW, textMain, textSub, isDark);
+            drawExportWebsiteFooter(ctx, W, H, isDark, textSub);
+
+            // Bar card
+            const cardX = 60, cardW = W - 120;
+            drawRoundedRect(ctx, cardX, barsTop, cardW, barsH, 20);
+            ctx.fillStyle = bgCard; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = borderCard; ctx.stroke();
+            ctx.fillStyle = textMain; ctx.font = 'bold 22px Inter, sans-serif'; ctx.textAlign = 'left';
+            ctx.fillText('CALORIES RECORDED (KCAL)', cardX + 32, barsTop + 48);
+            ctx.fillStyle = textSub; ctx.font = '500 15px Inter, sans-serif';
+            ctx.fillText('Each device estimates calories its own way (from its own profile and formula), so no device is treated as the reference.', cardX + 32, barsTop + 74);
+
+            const nameW = 560, valueW = 300;
+            const barX0 = cardX + 32 + nameW, barX1 = cardX + cardW - 32 - valueW;
+            const maxCal = withCal.length ? withCal[0].stats.calories : 1;
+            // scale to a round number just above the highest device
+            const step = maxCal > 600 ? 200 : maxCal > 250 ? 100 : 50;
+            const axisMax = Math.ceil(maxCal / step) * step || step;
+            const xOf = v => barX0 + (v / axisMax) * (barX1 - barX0);
+            const rowsTop = barsTop + barsPadTop;
+            const rowsBottom = rowsTop + withCal.length * (rowH + rowGap) - rowGap;
+            ctx.font = '500 14px JetBrains Mono, monospace';
+            for (let v = 0; v <= axisMax; v += step) {
+                const x = xOf(v);
+                ctx.strokeStyle = gridLine; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(x, rowsTop - 8); ctx.lineTo(x, rowsBottom + 8); ctx.stroke();
+                ctx.fillStyle = textSub; ctx.textAlign = 'center';
+                ctx.fillText(String(v), x, rowsBottom + 30);
+            }
+            withCal.forEach((t, i) => {
+                const y = rowsTop + i * (rowH + rowGap), cy = y + rowH / 2;
+                // name column
+                drawRoundedRect(ctx, cardX + 32, y + 18, 10, rowH - 36, 5); ctx.fillStyle = t.color; ctx.fill();
+                const fwW = drawFirmwarePill(ctx, t, cardX + 32 + nameW - 24, cy - 6, textSub);
+                ctx.textAlign = 'left'; ctx.fillStyle = textMain; ctx.font = 'bold 22px Inter, system-ui, sans-serif';
+                ctx.fillText(fitTextWithEllipsis(ctx, t.name, nameW - 60 - fwW), cardX + 58, cy - 4);
+                ctx.fillStyle = textSub; ctx.font = '500 15px JetBrains Mono, monospace';
+                ctx.fillText(`Recorded ${formatDuration(t.stats.durationSec)}`, cardX + 58, cy + 24);
+                // bar
+                const bw = Math.max(6, xOf(t.stats.calories) - barX0);
+                drawRoundedRect(ctx, barX0, y + 14, bw, rowH - 28, 10);
+                ctx.globalAlpha = 0.85; ctx.fillStyle = t.color; ctx.fill(); ctx.globalAlpha = 1;
+                ctx.lineWidth = 2; ctx.strokeStyle = t.color; ctx.stroke();
+                // value
+                const vx = barX0 + bw + 22;
+                ctx.fillStyle = textMain; ctx.font = 'bold 34px JetBrains Mono, monospace';
+                ctx.fillText(`${t.stats.calories}`, vx, cy + 2);
+                const nW = ctx.measureText(`${t.stats.calories}`).width;
+                ctx.fillStyle = textSub; ctx.font = '600 18px JetBrains Mono, monospace';
+                ctx.fillText('kcal', vx + nW + 8, cy + 2);
+                if (t.stats.durationSec > 0) {
+                    ctx.font = '500 15px JetBrains Mono, monospace';
+                    ctx.fillText(`${(t.stats.calories / (t.stats.durationSec / 60)).toFixed(1)} kcal/min`, vx, cy + 28);
+                }
+            });
+            if (!withCal.length) {
+                ctx.fillStyle = textSub; ctx.font = '600 20px Inter, sans-serif'; ctx.textAlign = 'center';
+                ctx.fillText('None of these files include calories.', cardX + cardW / 2, rowsTop + rowH / 2);
+            }
+
+            // KPI cards
+            const hi = withCal[0], lo = withCal[withCal.length - 1];
+            const spread = hi && lo ? hi.stats.calories - lo.stats.calories : 0;
+            const shortName = t => t.name.replace(/\s*\([^()]*\)\s*$/, '') || t.name;
+            const kpis = [
+                { label: 'HIGHEST', val: hi ? `${hi.stats.calories} kcal` : '—', sub: hi ? shortName(hi) : '', color: hi ? hi.color : textMain },
+                { label: 'LOWEST', val: lo ? `${lo.stats.calories} kcal` : '—', sub: lo ? shortName(lo) : '', color: lo ? lo.color : textMain },
+                { label: 'SPREAD (HIGHEST − LOWEST)', val: withCal.length > 1 ? `${spread} kcal` : '—', sub: withCal.length > 1 ? `${Math.round(spread / lo.stats.calories * 100)}% above lowest` : 'Needs 2+ devices with calories', color: '#f97316' },
+                { label: 'AVERAGE', val: withCal.length ? `${Math.round(withCal.reduce((a, t) => a + t.stats.calories, 0) / withCal.length)} kcal` : '—', sub: `${withCal.length} device${withCal.length === 1 ? '' : 's'} with calories`, color: textMain }
+            ];
+            const kGap = 20, kW = (cardW - kGap * (kpis.length - 1)) / kpis.length;
+            kpis.forEach((k, i) => {
+                const kx = cardX + i * (kW + kGap);
+                drawRoundedRect(ctx, kx, kpiTop, kW, kpiH, 16);
+                ctx.fillStyle = bgCard; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = borderCard; ctx.stroke();
+                ctx.textAlign = 'left';
+                ctx.fillStyle = textSub; ctx.font = 'bold 15px Inter, sans-serif'; ctx.fillText(k.label, kx + 24, kpiTop + 38);
+                ctx.fillStyle = k.color; ctx.font = 'bold 38px JetBrains Mono, monospace'; ctx.fillText(k.val, kx + 24, kpiTop + 88);
+                ctx.fillStyle = textSub; ctx.font = '500 16px Inter, sans-serif'; ctx.fillText(fitTextWithEllipsis(ctx, k.sub, kW - 48), kx + 24, kpiTop + 122);
+            });
+
+            ctx.textAlign = 'left'; ctx.fillStyle = textSub; ctx.font = '500 16px Inter, sans-serif';
+            ctx.fillText('Calories come from each file\'s lap totals. kcal/min uses how long each device recorded, as devices are rarely started and stopped at exactly the same moment.', cardX, noteY);
+            if (without.length) ctx.fillText(fitTextWithEllipsis(ctx, `No calories in the file: ${without.map(t => t.name).join(', ')}`, cardW), cardX, noteY + 32);
+        }
+
+        function downloadExportedCalPNG() {
+            try {
+                renderCalExportCanvas();
+                const canvas = document.getElementById('calExportPreviewCanvas');
+                if (!canvas) return;
+                triggerCanvasPngDownload(canvas, `truetrace-calories-${exportFileStem()}.png`, 'Calorie comparison PNG downloaded!');
+            } catch (err) {
+                console.error('Calorie PNG export error:', err);
+                showToast('Error generating calorie PNG: ' + err.message);
             }
         }
 
@@ -7604,6 +7953,7 @@
                     const run = () => {
                         if (!document.getElementById('exportModal')?.classList.contains('hidden')) renderHrExportReportCanvas();
                         if (!document.getElementById('gpsExportModal')?.classList.contains('hidden')) renderGpsExportReportCanvas(false);
+                        if (!document.getElementById('calExportModal')?.classList.contains('hidden')) renderCalExportCanvas();
                     };
                     if (immediate) run(); else timer = setTimeout(run, 350);
                 };
@@ -7724,6 +8074,23 @@
                 watchExportControl(document.getElementById(id), () => renderHrExportReportCanvas());
             });
 
+            // Calorie Comparison Export Modal Controls
+            const calExportModal = document.getElementById('calExportModal');
+            document.getElementById('openCalExportModalBtn')?.addEventListener('click', () => {
+                if (!state.tracks.some(t => t.stats.calories)) {
+                    showToast('None of the loaded files include calories.');
+                    return;
+                }
+                document.querySelectorAll('[data-workout-type]').forEach(o => { o.value = state.workoutType || ''; });
+                calExportModal.classList.remove('hidden');
+                renderCalExportCanvas();
+            });
+            document.getElementById('closeCalExportModalBtn')?.addEventListener('click', () => calExportModal.classList.add('hidden'));
+            document.getElementById('downloadCalExportPngBtn')?.addEventListener('click', () => downloadExportedCalPNG());
+            ['calExportTitleInput', 'calExportThemeSelect', 'calExportResolutionSelect'].forEach(id => {
+                watchExportControl(document.getElementById(id), () => renderCalExportCanvas());
+            });
+
             // High-Resolution GPS Export Modal Controls
             const gpsExportModal = document.getElementById('gpsExportModal');
             const openGpsExportModalBtn = document.getElementById('openGpsExportModalBtn');
@@ -7785,6 +8152,8 @@
                 ['gpsExportThemeSelect', 'gpsExportTheme'],
                 ['exportThemeSelect', 'hrExportTheme'],
                 ['exportResolutionSelect', 'hrExportResolution'],
+                ['calExportThemeSelect', 'calExportTheme'],
+                ['calExportResolutionSelect', 'calExportResolution'],
                 ['gpsExportResolutionSelect', 'gpsExportResolution']
             ].forEach(([id, key]) => {
                 const sel = document.getElementById(id);
