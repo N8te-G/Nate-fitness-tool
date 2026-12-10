@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=d2a24d0868">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=6d67da5571">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -405,6 +405,9 @@
                     <div class="flex items-center gap-2">
                         <i data-lucide="heart-handshake" class="w-5 h-5 text-rose-500"></i>
                         <h2 class="text-base font-bold">Heart Rate Match & Accuracy Analysis</h2>
+                        <button type="button" id="openHrMethodBtn" class="p-1 -m-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer" aria-label="How the heart-rate score works" title="How the score works">
+                            <i data-lucide="info" class="w-4 h-4"></i>
+                        </button>
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         Statistical agreement across overlapping points (adjusted for any manual time-offset sync).
@@ -936,6 +939,79 @@
                 </button>
             </div>
             <div id="changelogBody" class="mt-4 space-y-5 max-h-[65vh] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- How the heart-rate score works -->
+    <div id="hrMethodModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="hrMethodTitle">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-8">
+            <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="info" class="w-4 h-4 text-rose-500"></i>
+                    <h3 id="hrMethodTitle" class="text-base font-bold">How the heart-rate score works</h3>
+                </div>
+                <button type="button" id="closeHrMethodBtn" class="p-2 -mr-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer" aria-label="Close">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="mt-4 space-y-5 max-h-[70vh] overflow-y-auto pr-1 text-sm text-slate-600 dark:text-slate-300">
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">What's compared</h4>
+                    <p>Every second the reference device has a reading, TrueTrace looks up the other device's reading at the same moment (after syncing the two files). It uses each device's raw readings: the Smoothing setting only changes how the chart looks, not the score.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">The score</h4>
+                    <p class="font-mono text-xs bg-slate-100 dark:bg-slate-800 rounded-lg px-3 py-2">Overall match = Accuracy × Coverage</p>
+                    <ul class="mt-2 space-y-1.5 list-disc pl-5">
+                        <li><strong>Accuracy</strong> is 65% <em>average error</em> and 35% <em>trend</em>.
+                            <ul class="mt-1 space-y-1 list-[circle] pl-5 text-[13px]">
+                                <li>Average error part: 100 − 4.5 × the average gap in bpm (a 2 bpm average scores 91).</li>
+                                <li>Trend part: how closely the two lines rise and fall together (correlation r × 100).</li>
+                            </ul>
+                        </li>
+                        <li><strong>Coverage</strong> is the share of the time the device had a reading. Seconds lost to a dropout count as zero.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Score bands</h4>
+                    <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+                        <div class="rounded-lg py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><div class="font-bold">Excellent</div><div class="font-mono">90+</div></div>
+                        <div class="rounded-lg py-1.5 bg-teal-500/10 text-teal-600 dark:text-teal-400"><div class="font-bold">Good</div><div class="font-mono">80–89</div></div>
+                        <div class="rounded-lg py-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400"><div class="font-bold">Fair</div><div class="font-mono">70–79</div></div>
+                        <div class="rounded-lg py-1.5 bg-rose-500/10 text-rose-600 dark:text-rose-400"><div class="font-bold">Poor</div><div class="font-mono">&lt; 70</div></div>
+                    </div>
+                    <p class="mt-2 text-[13px]">As a rough guide, Excellent usually means an average error under about 3 bpm, and Good about 3–6 bpm.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">What's a good average error?</h4>
+                    <p class="text-[13px] mb-1.5">A rule of thumb for steady running against a chest strap:</p>
+                    <table class="w-full text-[13px]">
+                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">under 1 bpm</td><td class="py-1.5">Chest strap vs chest strap. Wrist watches don't get here.</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">1–2 bpm</td><td class="py-1.5">Excellent for a wrist watch</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">2–4 bpm</td><td class="py-1.5">Good, fine for training zones</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">4–6 bpm</td><td class="py-1.5">Fair; zones start to blur</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">over 6 bpm</td><td class="py-1.5">Poor</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Also shown</h4>
+                    <ul class="space-y-1.5 list-disc pl-5 text-[13px]">
+                        <li><strong>Peaks:</strong> at each clear peak in the reference, how high the other device got and how late, and how many it missed by 10+ bpm.</li>
+                        <li><strong>Within ±2 / ±5 bpm:</strong> the share of seconds the two devices were that close.</li>
+                        <li><strong>Stuck readings</strong> (the same value for a long time, usually lost skin contact) are left out.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Worth bearing in mind</h4>
+                    <ul class="space-y-1.5 list-disc pl-5 text-[13px]">
+                        <li><strong>The reference matters.</strong> The score is the gap between two devices, so use a chest strap as the reference where you can.</li>
+                        <li><strong>The workout matters.</strong> Steady easy runs are the easiest test; intervals and strength work, where heart rate jumps around, are much harder for wrist sensors.</li>
+                        <li><strong>Wrist sensors lag.</strong> They average over several seconds, so a delay of 5–15 s behind a chest strap is normal. It's reported in the Peaks line rather than corrected.</li>
+                    </ul>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -2574,6 +2650,13 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.27',
+                date: '10 Dec 2026',
+                changes: [
+                    'New "i" button beside the heart-rate section title: explains how the score is worked out (accuracy and coverage), the score bands, what counts as a good average error, and what to bear in mind when comparing devices.'
+                ]
+            },
             {
                 version: '2.26',
                 date: '9 Dec 2026',
@@ -7999,6 +8082,14 @@
             document.getElementById('closeChangelogBtn')?.addEventListener('click', closeChangelog);
             changelogModal?.addEventListener('click', e => { if (e.target === changelogModal) closeChangelog(); });
             document.addEventListener('keydown', e => { if (e.key === 'Escape') closeChangelog(); });
+
+            // "How the heart-rate score works" panel
+            const hrMethodModal = document.getElementById('hrMethodModal');
+            const closeHrMethod = () => hrMethodModal && hrMethodModal.classList.add('hidden');
+            document.getElementById('openHrMethodBtn')?.addEventListener('click', () => hrMethodModal.classList.remove('hidden'));
+            document.getElementById('closeHrMethodBtn')?.addEventListener('click', closeHrMethod);
+            hrMethodModal?.addEventListener('click', e => { if (e.target === hrMethodModal) closeHrMethod(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHrMethod(); });
 
             // High-Resolution HR Export Modal Controls
             const exportModal = document.getElementById('exportModal');
