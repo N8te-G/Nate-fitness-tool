@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=6d67da5571">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=7d59ae2326">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -629,6 +629,9 @@
                         <div class="flex items-center gap-2">
                             <i data-lucide="map-pin" class="w-4 h-4 text-rose-500"></i>
                             <h2 class="text-base font-bold">GPS Track & Dropout Comparison</h2>
+                            <button type="button" id="openGpsMethodBtn" class="p-1 -m-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer" aria-label="How the GPS score works" title="How the score works">
+                                <i data-lucide="info" class="w-4 h-4"></i>
+                            </button>
                             <span id="offlineMapBadge" class="hidden text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-400 border border-violet-500/20">
                                 Vector Grid
                             </span>
@@ -961,16 +964,35 @@
                 </div>
                 <div>
                     <h4 class="font-semibold text-slate-900 dark:text-white mb-1">The score</h4>
-                    <p class="font-mono text-xs bg-slate-100 dark:bg-slate-800 rounded-lg px-3 py-2">Overall match = Accuracy × Coverage</p>
-                    <ul class="mt-2 space-y-1.5 list-disc pl-5">
-                        <li><strong>Accuracy</strong> is 65% <em>average error</em> and 35% <em>trend</em>.
-                            <ul class="mt-1 space-y-1 list-[circle] pl-5 text-[13px]">
-                                <li>Average error part: 100 − 4.5 × the average gap in bpm (a 2 bpm average scores 91).</li>
-                                <li>Trend part: how closely the two lines rise and fall together (correlation r × 100).</li>
-                            </ul>
-                        </li>
-                        <li><strong>Coverage</strong> is the share of the time the device had a reading. Seconds lost to a dropout count as zero.</li>
-                    </ul>
+                    <p class="text-[13px] mb-2">Think of it as two marks out of 100, averaged.</p>
+                    <div class="space-y-2">
+                        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-rose-500">Mark 1</div>
+                                    <div class="font-semibold text-slate-900 dark:text-white">How close were the readings?</div>
+                                </div>
+                                <div class="shrink-0 text-right font-mono font-bold text-lg text-slate-900 dark:text-white">89<span class="text-xs font-medium text-slate-400">/100</span></div>
+                            </div>
+                            <p class="mt-1 text-[13px]">Readings exactly the same would score 100. Each bpm apart, on average, loses 4.5 marks.</p>
+                            <p class="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Example: 2.4 bpm apart on average scores 89.</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-rose-500">Mark 2</div>
+                                    <div class="font-semibold text-slate-900 dark:text-white">Did they rise and fall together?</div>
+                                </div>
+                                <div class="shrink-0 text-right font-mono font-bold text-lg text-slate-900 dark:text-white">98<span class="text-xs font-medium text-slate-400">/100</span></div>
+                            </div>
+                            <p class="mt-1 text-[13px]">When one device's heart rate goes up or down, does the other's do the same at the same time?</p>
+                            <p class="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Example: lines that almost always move together score 98.</p>
+                        </div>
+                    </div>
+                    <div class="mt-2 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-[13px]">
+                        <strong class="text-slate-900 dark:text-white">Final score:</strong> roughly the average of the two marks, with Mark 1 counting a little more (65% / 35%). 89 and 98 give <strong class="text-slate-900 dark:text-white">92%</strong>.
+                    </div>
+                    <p class="mt-2 text-[13px]">If a device loses its heart-rate signal, it also loses marks for the time it had no reading.</p>
                 </div>
                 <div>
                     <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Score bands</h4>
@@ -1009,6 +1031,100 @@
                         <li><strong>The reference matters.</strong> The score is the gap between two devices, so use a chest strap as the reference where you can.</li>
                         <li><strong>The workout matters.</strong> Steady easy runs are the easiest test; intervals and strength work, where heart rate jumps around, are much harder for wrist sensors.</li>
                         <li><strong>Wrist sensors lag.</strong> They average over several seconds, so a delay of 5–15 s behind a chest strap is normal. It's reported in the Peaks line rather than corrected.</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- How the GPS score works -->
+    <div id="gpsMethodModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="gpsMethodTitle">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-8">
+            <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="info" class="w-4 h-4 text-rose-500"></i>
+                    <h3 id="gpsMethodTitle" class="text-base font-bold">How the GPS score works</h3>
+                </div>
+                <button type="button" id="closeGpsMethodBtn" class="p-2 -mr-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer" aria-label="Close">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="mt-4 space-y-5 max-h-[70vh] overflow-y-auto pr-1 text-sm text-slate-600 dark:text-slate-300">
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">What's compared</h4>
+                    <p>For every position the GPS reference device recorded, TrueTrace measures the <strong>gap between the routes</strong>: the shortest distance from that point to the other device's route, looking a minute either side. This measures how far apart the two lines on the map are, so a watch whose position runs a few seconds behind isn't counted as drifting.</p>
+                    <p class="mt-1.5 text-[13px]">Any timing lag of 3 s or more is shown separately as a <strong>Timing</strong> note on the card and export.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">The score</h4>
+                    <p class="text-[13px] mb-2">Think of it as two marks out of 100, averaged.</p>
+                    <div class="space-y-2">
+                        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-rose-500">Mark 1</div>
+                                    <div class="font-semibold text-slate-900 dark:text-white">How close were the routes?</div>
+                                </div>
+                                <div class="shrink-0 text-right font-mono font-bold text-lg text-slate-900 dark:text-white">89<span class="text-xs font-medium text-slate-400">/100</span></div>
+                            </div>
+                            <p class="mt-1 text-[13px]">Routes exactly on top of each other would score 100. Each metre apart, on average, loses about 4 marks.</p>
+                            <p class="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Example: routes 3 m apart on average score 89.</p>
+                        </div>
+                        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-rose-500">Mark 2</div>
+                                    <div class="font-semibold text-slate-900 dark:text-white">How often were they within 10 m?</div>
+                                </div>
+                                <div class="shrink-0 text-right font-mono font-bold text-lg text-slate-900 dark:text-white">99<span class="text-xs font-medium text-slate-400">/100</span></div>
+                            </div>
+                            <p class="mt-1 text-[13px]">The share of the run where the two routes were within 10 m of each other.</p>
+                            <p class="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Example: within 10 m for 99% of the run scores 99.</p>
+                        </div>
+                    </div>
+                    <div class="mt-2 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-[13px]">
+                        <strong class="text-slate-900 dark:text-white">Final score:</strong> roughly the average of the two marks, with Mark 1 counting a little more (55% / 45%). 89 and 99 give <strong class="text-slate-900 dark:text-white">93%</strong>.
+                    </div>
+                    <p class="mt-2 text-[13px]">If a device loses GPS signal, it also loses marks for the time it had no position.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Score bands</h4>
+                    <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
+                        <div class="rounded-lg py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><div class="font-bold">Excellent</div><div class="font-mono">90+</div></div>
+                        <div class="rounded-lg py-1.5 bg-teal-500/10 text-teal-600 dark:text-teal-400"><div class="font-bold">Good</div><div class="font-mono">80–89</div></div>
+                        <div class="rounded-lg py-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400"><div class="font-bold">Fair</div><div class="font-mono">70–79</div></div>
+                        <div class="rounded-lg py-1.5 bg-rose-500/10 text-rose-600 dark:text-rose-400"><div class="font-bold">Poor</div><div class="font-mono">&lt; 70</div></div>
+                    </div>
+                    <p class="mt-2 text-[13px]">As a rough guide, Excellent usually means an average gap under about 4 m, and Good about 4–6 m.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">What's a good average gap?</h4>
+                    <p class="text-[13px] mb-1.5">A rule of thumb for running against a good GPS watch:</p>
+                    <table class="w-full text-[13px]">
+                        <tbody class="divide-y divide-slate-200 dark:divide-slate-800">
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">under 2 m</td><td class="py-1.5">Near-identical tracks, usually two top-end multi-band watches</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">2–4 m</td><td class="py-1.5">Excellent: the same side of the road</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">4–6 m</td><td class="py-1.5">Good</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">6–10 m</td><td class="py-1.5">Fair: the line visibly wanders</td></tr>
+                            <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">over 10 m</td><td class="py-1.5">Poor</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Also shown</h4>
+                    <ul class="space-y-1.5 list-disc pl-5 text-[13px]">
+                        <li><strong>Drift spots (A–D):</strong> the four places where the routes were furthest apart, with a close-up of each on the export.</li>
+                        <li><strong>Max / P95:</strong> the single biggest gap, and the gap that 95% of positions were within.</li>
+                        <li><strong>Dropouts:</strong> a gap of more than 5.5 s between positions, a missing position, or a sudden jump (faster than 38 m/s).</li>
+                        <li><strong>Distance difference</strong> is shown alongside but isn't part of the score: a device can track the route well and still measure distance a little differently.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Worth bearing in mind</h4>
+                    <ul class="space-y-1.5 list-disc pl-5 text-[13px]">
+                        <li><strong>The reference matters.</strong> The score is the gap between two devices, so use your best GPS watch (ideally multi-band) as the reference.</li>
+                        <li><strong>The route matters.</strong> Tall buildings, bridges, tunnels and tree cover all make GPS wander. Open routes are the easiest test.</li>
+                        <li><strong>Even two perfect devices won't score 100</strong>, as each records a slightly different line (e.g. worn on different wrists).</li>
                     </ul>
                 </div>
             </div>
@@ -2650,6 +2766,14 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.28',
+                date: '10 Dec 2026',
+                changes: [
+                    'New "i" button beside the GPS section title, explaining how the GPS score is worked out, the score bands, what counts as a good gap between routes, and what to bear in mind.',
+                    'Both score explanations (heart rate and GPS) are now in plain English: two marks out of 100, with a worked example, instead of a formula.'
+                ]
+            },
             {
                 version: '2.27',
                 date: '10 Dec 2026',
@@ -8090,6 +8214,14 @@
             document.getElementById('closeHrMethodBtn')?.addEventListener('click', closeHrMethod);
             hrMethodModal?.addEventListener('click', e => { if (e.target === hrMethodModal) closeHrMethod(); });
             document.addEventListener('keydown', e => { if (e.key === 'Escape') closeHrMethod(); });
+
+            // "How the GPS score works" panel
+            const gpsMethodModal = document.getElementById('gpsMethodModal');
+            const closeGpsMethod = () => gpsMethodModal && gpsMethodModal.classList.add('hidden');
+            document.getElementById('openGpsMethodBtn')?.addEventListener('click', () => gpsMethodModal.classList.remove('hidden'));
+            document.getElementById('closeGpsMethodBtn')?.addEventListener('click', closeGpsMethod);
+            gpsMethodModal?.addEventListener('click', e => { if (e.target === gpsMethodModal) closeGpsMethod(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGpsMethod(); });
 
             // High-Resolution HR Export Modal Controls
             const exportModal = document.getElementById('exportModal');
