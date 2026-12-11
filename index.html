@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=7d59ae2326">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=006f9b2c3d">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -73,6 +73,7 @@
             "maximize-2": [["path",{"d":"M15 3h6v6"}],["path",{"d":"m21 3-7 7"}],["path",{"d":"m3 21 7-7"}],["path",{"d":"M9 21H3v-6"}]],
             "moon": [["path",{"d":"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"}]],
             "mountain": [["path",{"d":"m8 3 4 8 5-5 5 15H2L8 3z"}]],
+            "hand": [["path",{"d":"M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"}],["path",{"d":"M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"}],["path",{"d":"M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"}],["path",{"d":"M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"}]],
             "flame": [["path",{"d":"M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"}]],
             "route": [["circle",{"cx":"6","cy":"19","r":"3"}],["path",{"d":"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"}],["circle",{"cx":"18","cy":"5","r":"3"}]],
             "history": [["path",{"d":"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"}],["path",{"d":"M3 3v5h5"}],["path",{"d":"M12 7v5l4 2"}]],
@@ -683,6 +684,10 @@
                 <!-- Map Container (with Offline Vector Canvas Fallback) -->
                 <div class="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
                     <div id="mapContainer" class="w-full h-full"></div>
+                    <!-- Phones: shown briefly when the map is touched with one finger (one finger scrolls the page) -->
+                    <div id="mapTwoFingerHint" aria-hidden="true" class="pointer-events-none absolute inset-0 z-[700] flex items-center justify-center bg-slate-950/55 text-white text-sm font-semibold opacity-0 transition-opacity duration-300">
+                        <span class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/80"><i data-lucide="hand" class="w-4 h-4"></i>Use two fingers to move the map</span>
+                    </div>
                     <!-- Dedicated Offline Vector Canvas Fallback if Leaflet or Map Tiles are offline -->
                     <canvas id="offlineVectorCanvas" class="hidden absolute inset-0 w-full h-full z-20 offline-vector-grid"></canvas>
                 </div>
@@ -2766,6 +2771,13 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.29',
+                date: '11 Dec 2026',
+                changes: [
+                    'Phones: one finger now scrolls the page past the GPS map instead of moving it. Use two fingers to move or zoom the map; a short hint appears if you try with one.'
+                ]
+            },
             {
                 version: '2.28',
                 date: '10 Dec 2026',
@@ -5222,12 +5234,36 @@
             });
         }
 
+        // Phones: one finger scrolls the page past the map; two fingers move and zoom it (pinching also pans).
+        // A one-finger swipe over the map shows a short "Use two fingers" hint.
+        function initTwoFingerMap(map) {
+            const isTouch = window.matchMedia('(pointer: coarse)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+            if (!isTouch) return;
+            map.dragging.disable(); // the page scrolls with one finger (touch-action: pan-x pan-y)
+            const el = map.getContainer();
+            const hint = document.getElementById('mapTwoFingerHint');
+            let hideTimer = null, startY = 0, startX = 0, shown = false;
+            el.addEventListener('touchstart', e => {
+                if (e.touches.length !== 1) { if (hint) hint.style.opacity = '0'; return; }
+                startX = e.touches[0].clientX; startY = e.touches[0].clientY; shown = false;
+            }, { passive: true });
+            el.addEventListener('touchmove', e => {
+                if (!hint || shown || e.touches.length !== 1) return;
+                if (Math.hypot(e.touches[0].clientX - startX, e.touches[0].clientY - startY) < 12) return;
+                shown = true;
+                hint.style.opacity = '1';
+                clearTimeout(hideTimer);
+                hideTimer = setTimeout(() => { hint.style.opacity = '0'; }, 1200);
+            }, { passive: true });
+        }
+
         function initMap() {
             if (typeof L === 'undefined') {
                 setDashboardMapStyle('grid');
                 return;
             }
             state.map = L.map('mapContainer', { zoomControl: true }).setView([51.5055, -0.1650], 14);
+            initTwoFingerMap(state.map);
             updateMapTheme();
             const savedMapStyle = loadPref('mapLayer');
             if (!navigator.onLine) {
