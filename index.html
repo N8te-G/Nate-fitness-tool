@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=006f9b2c3d">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=daef40d869">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2468,6 +2468,8 @@
                 // Firmware: from the file if it has it, otherwise remembered (see recallFirmware)
                 firmware: fileFirmware || '',
                 firmwareSource: fileFirmware ? 'file' : '',
+                hrSensor: '', hrSensorSource: '', // chest / wrist / arm (see recallSensors)
+                gpsType: '', gpsTypeSource: '',   // multi / single / phone
                 color,
                 visible: true,
                 startTimeMs: hasValidUtcClock ? firstTime : null,
@@ -2747,8 +2749,60 @@
             typed: ['saved', 'Saved for this device.']
         };
 
+        // ===== Sensor type (what kind of HR sensor / GPS each device used) =====
+        // Shown as tags on the exports so each image says what the scores were measured against.
+        // Remembered the same way as firmware: serial, then name, then model.
+        const HR_SENSOR_TYPES = { chest: 'Chest strap', wrist: 'Wrist', arm: 'Arm band' };
+        const GPS_TYPES = { multi: 'Multi-band', single: 'Single-band', phone: 'Phone' };
+        function sensorKeys(trk, kind) {
+            return firmwareKeys(trk).map(k => ({ key: kind + '.' + k.key.replace(/^fw\./, ''), source: k.source }));
+        }
+        function guessHrSensor(trk) {
+            const s = (trk.name + ' ' + (trk.fileName || '') + ' ' + (trk.deviceModel || '')).toLowerCase();
+            if (/\b(h10|h9|hrm|ecg|strap|chest)/.test(s)) return 'chest';
+            if (/verity|armband|arm band|\barm\b/.test(s)) return 'arm';
+            return '';
+        }
+        function recallSensors(trk) {
+            for (const [kind, field, types] of [['hrs', 'hrSensor', HR_SENSOR_TYPES], ['gpst', 'gpsType', GPS_TYPES]]) {
+                if (trk[field + 'Source'] === 'typed') continue;
+                trk[field] = ''; trk[field + 'Source'] = '';
+                for (const k of sensorKeys(trk, kind)) {
+                    const v = loadPref(k.key);
+                    if (v && types[v]) { trk[field] = v; trk[field + 'Source'] = k.source; break; }
+                }
+                if (!trk[field] && field === 'hrSensor') {
+                    const g = guessHrSensor(trk);
+                    if (g) { trk.hrSensor = g; trk.hrSensorSource = 'guess'; }
+                }
+            }
+        }
+        function rememberSensor(trk, field) {
+            const kind = field === 'hrSensor' ? 'hrs' : 'gpst';
+            sensorKeys(trk, kind).forEach(k => savePref(k.key, trk[field] || ''));
+        }
+
         // Firmware tag for export cards: draws a small "FW x.y" pill right-aligned at (rightX, baselineY)
         // and returns its width (0 when the device has no firmware set), so the name can be shortened to fit.
+        // Draws right-aligned tags (sensor type, then firmware) and returns the total width used.
+        // which: 'hr' adds the HR sensor tag, 'gps' adds the GPS type tag.
+        function drawDeviceTags(ctx, trk, rightX, baselineY, color, which) {
+            let used = drawFirmwarePill(ctx, trk, rightX, baselineY, color);
+            const txt = which === 'hr' ? HR_SENSOR_TYPES[trk.hrSensor] : which === 'gps' ? GPS_TYPES[trk.gpsType] : '';
+            if (txt) used += drawTagPill(ctx, txt.toUpperCase(), rightX - used, baselineY, color);
+            return used;
+        }
+        function drawTagPill(ctx, text, rightX, baselineY, color) {
+            ctx.save();
+            ctx.font = '700 13px JetBrains Mono, monospace';
+            const w = ctx.measureText(text).width + 18;
+            drawRoundedRect(ctx, rightX - w, baselineY - 17, w, 23, 7);
+            ctx.globalAlpha = 1; ctx.fillStyle = color; ctx.fill();
+            ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left';
+            ctx.fillText(text, rightX - w + 9, baselineY - 1);
+            ctx.restore();
+            return w + 8;
+        }
         function drawFirmwarePill(ctx, trk, rightX, baselineY, color, measureOnly = false) {
             const fw = trk && trk.firmware ? String(trk.firmware).trim() : '';
             if (!fw) return 0;
@@ -2771,6 +2825,14 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.30',
+                date: '13 Dec 2026',
+                changes: [
+                    'Each device can now say what it measured with: HR sensor (chest strap, wrist or arm band) and GPS type (multi-band, single-band or phone). These show as tags on the heart rate and GPS exports, so each image shows what the scores were measured against.',
+                    'Choices are remembered for that watch, its name or its model, like firmware. Chest strap is filled in automatically when the name mentions a strap (e.g. H10, HRM, ECG).'
+                ]
+            },
             {
                 version: '2.29',
                 date: '11 Dec 2026',
@@ -3737,6 +3799,19 @@
             });
         }
 
+        function sensorSelectHtml(trk, field, label, types, help) {
+            const src = trk[field + 'Source'];
+            const hint = !trk[field] ? '' : src === 'guess' ? 'from name' : FIRMWARE_SOURCE_TEXT[src] ? FIRMWARE_SOURCE_TEXT[src][0] : '';
+            return `<label class="inline-flex items-center gap-1.5" title="${help}">
+                <span>${label}</span>
+                <select data-id="${trk.id}" data-field="${field}" class="sensor-select font-mono text-[11px] pl-1 pr-1 py-0.5 rounded border ${trk[field] ? 'border-slate-300 dark:border-slate-600 border-solid' : 'border-dashed border-slate-300 dark:border-slate-600'} bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:border-rose-500 focus:outline-none">
+                    <option value="">not set</option>
+                    ${Object.entries(types).map(([v, t]) => `<option value="${v}" ${trk[field] === v ? 'selected' : ''}>${t}</option>`).join('')}
+                </select>
+                ${hint ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">${hint}</span>` : ''}
+            </label>`;
+        }
+
         function renderFileList() {
             renderClockMismatchWarning();
             const container = document.getElementById('fileListContainer');
@@ -3815,6 +3890,10 @@
                                         <input type="text" value="${escapeHtml(trk.firmware || '')}" data-id="${trk.id}" placeholder="add version" maxlength="24" class="fw-input w-[110px] font-mono text-[11px] px-1.5 py-0.5 rounded border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:border-rose-500 focus:border-solid focus:outline-none" />
                                         ${trk.firmware && FIRMWARE_SOURCE_TEXT[trk.firmwareSource] ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">${FIRMWARE_SOURCE_TEXT[trk.firmwareSource][0]}</span>` : ''}
                                     </label>
+                                </div>
+                                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                                    ${trk.stats.avgHR ? sensorSelectHtml(trk, 'hrSensor', 'HR sensor', HR_SENSOR_TYPES, 'What measured heart rate on this device. Shown as a tag on the heart rate export.') : ''}
+                                    ${trk.stats.validGpsCount > 0 ? sensorSelectHtml(trk, 'gpsType', 'GPS', GPS_TYPES, 'What kind of GPS this device used. Shown as a tag on the GPS export.') : ''}
                                 </div>
                                 ${(trk.stuckRuns || []).length ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ ${trk.stuckRuns.map(r => `Stuck at ${r.bpm} bpm for ${formatDuration(r.sec)}`).join(', ')}: sensor probably lost contact, so ${trk.stuckRuns.length === 1 ? 'that part is' : 'those parts are'} ignored.</div>` : ''}
                             </div>
@@ -3901,8 +3980,22 @@
                     if (trk && e.target.value.trim()) {
                         trk.name = e.target.value.trim();
                         recallFirmware(trk); // a new name may match firmware remembered for that name
+                        recallSensors(trk);
                         updateAllVisuals();
                     }
+                });
+            });
+
+            container.querySelectorAll('.sensor-select').forEach(sel => {
+                sel.addEventListener('change', e => {
+                    const trk = state.tracks.find(t => t.id === e.target.dataset.id);
+                    if (!trk) return;
+                    const field = e.target.dataset.field;
+                    trk[field] = e.target.value;
+                    trk[field + 'Source'] = trk[field] ? 'typed' : '';
+                    rememberSensor(trk, field);
+                    renderFileList();
+                    updateAllVisuals();
                 });
             });
 
@@ -5624,7 +5717,7 @@
                 ctx.fillStyle = textMain;
                 ctx.font = 'bold 20px Inter, system-ui, sans-serif';
                 const prefixTag = (trkA && trk.id === trkA.id) ? '★ HR REF: ' : '';
-                const fwW = drawFirmwarePill(ctx, trk, cx + trackCardW - 16, cardTop + 44, textSub);
+                const fwW = drawDeviceTags(ctx, trk, cx + trackCardW - 16, cardTop + 44, textSub, 'hr');
                 ctx.fillStyle = textMain;
                 ctx.font = 'bold 20px Inter, system-ui, sans-serif';
                 const dispName = fitTextWithEllipsis(ctx, prefixTag + trk.name, trackCardW - 52 - fwW);
@@ -6853,7 +6946,7 @@
                 ctx.fillStyle = textMain;
                 ctx.font = 'bold 20px Inter, system-ui, sans-serif';
                 const prefixTag = (trkA && trk.id === trkA.id) ? '★ GPS REF: ' : '';
-                const fwW = drawFirmwarePill(ctx, trk, cx + cardW - 16, legendTop + 43, textSub);
+                const fwW = drawDeviceTags(ctx, trk, cx + cardW - 16, legendTop + 43, textSub, 'gps');
                 ctx.fillStyle = textMain;
                 ctx.font = 'bold 20px Inter, system-ui, sans-serif';
                 const dispName = fitTextWithEllipsis(ctx, prefixTag + trk.name, cardW - 52 - fwW);
@@ -7966,6 +8059,7 @@
                         const xmlText = await readFileAsText(file);
                         const track = parseActivityXML(xmlText, file.name);
                         recallFirmware(track);
+                        recallSensors(track);
                         state.tracks.push(track);
                         loadedCount++;
                         lastLoadedName = track.name;
