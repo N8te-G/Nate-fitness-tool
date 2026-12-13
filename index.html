@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=daef40d869">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=88138dc8e6">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -53,6 +53,8 @@
     <script>
     (function () {
         const ICONS = {
+            "chevron-down": [["path",{"d":"m6 9 6 6 6-6"}]],
+            "plus": [["path",{"d":"M5 12h14"}],["path",{"d":"M12 5v14"}]],
             "check-circle-2": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 9-5.5 5.5L8 12"}]],
             "clock": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 6v6l4 2"}]],
             "compass": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z"}]],
@@ -228,7 +230,7 @@
                         <span>TrueTrace <span class="ml-0.5 text-[0.72em] font-semibold bg-gradient-to-r from-rose-600 to-violet-600 dark:from-rose-400 dark:to-violet-400 bg-clip-text text-transparent">by Nate</span></span>
                         <span class="hidden md:inline-flex text-xs font-medium px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-500 dark:text-rose-400 border border-rose-500/20">TCX / GPX Lab</span>
                     </h1>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Multi-device Heart Rate, GPS & Elevation Comparison</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">Compare heart rate, GPS &amp; more across devices</p>
                 </div>
             </div>
             <button id="themeToggleBtn" type="button" title="Switch between light and dark theme" aria-label="Switch to light theme" class="shrink-0 w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-amber-300 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer">
@@ -348,53 +350,56 @@
                 </div>
             </label>
 
-            <!-- Active Files & Sync Controls -->
-            <div class="lg:col-span-8 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-3.5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="layers" class="w-4 h-4 text-violet-500"></i>
-                        <h2 class="text-sm font-semibold">Loaded Activity Tracks & Sync Controls</h2>
-                        <span id="fileCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">0</span>
-                    </div>
-                    <button id="clearAllBtn" class="text-xs text-slate-400 hover:text-rose-500 transition-colors hidden items-center gap-1 cursor-pointer">
-                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear All
+            <!-- Devices: loaded files, sync status and each device's settings -->
+            <div id="devicesPanel" class="lg:col-span-8 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 sm:p-5 flex flex-col space-y-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <i data-lucide="layers" class="w-4 h-4 text-violet-500"></i>
+                    <h2 class="text-base font-bold">Devices</h2>
+                    <span id="fileCountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">0</span>
+                    <span class="flex-1"></span>
+                    <span id="syncStatusPillWrap" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2 py-1 rounded-full bg-orange-400/15 text-orange-600 dark:text-orange-300 border border-orange-400/30">
+                        <i data-lucide="satellite" class="w-3.5 h-3.5 shrink-0"></i>
+                        <span id="syncStatusPill">Auto-Sync Ready</span>
+                    </span>
+                    <button type="button" id="syncInfoBtn" class="p-1 -m-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer" aria-label="How devices are lined up in time" title="How devices are lined up in time">
+                        <i data-lucide="info" class="w-4 h-4"></i>
                     </button>
                 </div>
 
-                <!-- ALWAYS-VISIBLE GLOBAL TIME SYNC & AUTO-ALIGNMENT BAR -->
-                <div id="globalSyncToolbar" class="p-3 sm:p-4 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 flex flex-col gap-3">
-                    <div class="min-w-0">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-3">
-                                <span class="min-w-0 text-sm font-bold leading-snug text-slate-800 dark:text-slate-100">Time Sync &amp; Alignment</span>
-                                <span id="syncStatusPillWrap" class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2 py-1 rounded-full bg-orange-400/15 text-orange-600 dark:text-orange-300 border border-orange-400/30">
-                                    <i data-lucide="satellite" class="w-3.5 h-3.5 shrink-0"></i>
-                                    <span id="syncStatusPill">Auto-Sync Ready</span>
-                                </span>
-                            </div>
-                            <!-- Only shown after offsets were changed by hand or reset -->
-                            <button type="button" id="globalGpsSyncBtn" class="hidden mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline underline-offset-2 cursor-pointer" title="Undo manual changes and line all tracks up by recording clock again">
-                                <i data-lucide="clock" class="w-3 h-3"></i>
-                                <span>Re-sync all by clock</span>
-                            </button>
-                            <p id="syncDescription" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                                Tracks will be lined up automatically by the time each device recorded (satellite time on GPS watches, your phone's time on straps like the Polar H10), so you see each device's real timing.
-                            </p>
-                        </div>
+                <!-- Sync explanation: opened with the i button, and shown by itself when the timing was changed by hand -->
+                <div id="globalSyncToolbar" class="hidden p-3 rounded-xl bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 space-y-2">
+                    <p id="syncDescription" class="text-[11px] text-slate-500 dark:text-slate-400">
+                        Tracks will be lined up automatically by the time each device recorded (satellite time on GPS watches, your phone's time on straps like the Polar H10), so you see each device's real timing.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <button type="button" id="globalGpsSyncBtn" class="hidden inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400 hover:underline underline-offset-2 cursor-pointer" title="Undo manual changes and line all tracks up by recording clock again">
+                            <i data-lucide="clock" class="w-3 h-3"></i>
+                            <span>Re-sync all by clock</span>
+                        </button>
+                        <button type="button" id="globalResetSyncBtn" class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 underline-offset-2 hover:underline cursor-pointer" title="Reset all track offsets back to 0s relative elapsed time">
+                            <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                            <span>Reset offsets to 0s</span>
+                        </button>
                     </div>
-
-                    <button type="button" id="globalResetSyncBtn" class="self-start inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 underline-offset-2 hover:underline cursor-pointer" title="Reset all track offsets back to 0s relative elapsed time">
-                        <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
-                        <span>Reset offsets to 0s</span>
-                    </button>
-                    <div id="syncMismatchWarning" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/40"></div>
                 </div>
+                <div id="syncMismatchWarning" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/40"></div>
 
                 <!-- File List Container -->
-                <div id="fileListContainer" class="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                <div id="fileListContainer" class="space-y-2">
                     <div class="text-center py-6 text-slate-400 dark:text-slate-500 text-sm">
                         No files loaded yet. Click <strong>"Choose Files from Device"</strong> or drop your <code>.tcx</code> / <code>.gpx</code> files to begin.
                     </div>
+                </div>
+
+                <!-- Shown once files are loaded, in place of the big drop box -->
+                <div id="devicesActions" class="hidden items-center gap-3">
+                    <label for="fileInput" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border border-dashed border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:border-rose-500 hover:text-rose-500 transition-colors cursor-pointer">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add files
+                    </label>
+                    <span class="flex-1"></span>
+                    <button id="clearAllBtn" class="text-xs text-slate-400 hover:text-rose-500 transition-colors hidden items-center gap-1 cursor-pointer">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Clear all
+                    </button>
                 </div>
             </div>
         </section>
@@ -402,27 +407,29 @@
         <!-- Heart Rate Similarity & Match Analytics Section -->
         <section id="hrSimilaritySection" class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800/80 pb-4">
-                <div>
+                <div class="min-w-0 sm:flex-1 sm:max-w-md">
                     <div class="flex items-center gap-2">
-                        <i data-lucide="heart-handshake" class="w-5 h-5 text-rose-500"></i>
-                        <h2 class="text-base font-bold">Heart Rate Match & Accuracy Analysis</h2>
+                        <i data-lucide="heart" class="w-5 h-5 text-rose-500"></i>
+                        <h2 class="text-base font-bold">Heart rate</h2>
                         <button type="button" id="openHrMethodBtn" class="p-1 -m-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer" aria-label="How the heart-rate score works" title="How the score works">
                             <i data-lucide="info" class="w-4 h-4"></i>
                         </button>
+                        <span class="flex-1"></span>
+                        <button id="openExportModalBtn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Export</span>
+                        </button>
                     </div>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Statistical agreement across overlapping points (adjusted for any manual time-offset sync).
-                    </p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">How closely each device's heart rate matched the reference.</p>
                 </div>
 
                 <!-- Comparison Mode Switcher & Pair/Reference Selector -->
                 <div class="flex flex-wrap items-center gap-3 text-xs min-w-0 max-w-full">
                     <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 font-medium border border-slate-200/60 dark:border-slate-700/60">
                         <button type="button" data-cmode="pairwise" class="comp-mode-btn px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all cursor-pointer">
-                            Pairwise (A vs B)
+                            One vs one
                         </button>
                         <button type="button" data-cmode="reference" class="comp-mode-btn px-2.5 py-1 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
-                            Reference vs All (1 vs Many)
+                            Reference vs all
                         </button>
                     </div>
 
@@ -435,6 +442,11 @@
                 </div>
             </div>
 
+            <!-- Scoreboard: one row per device (tap a row for the full numbers) -->
+            <div id="hrScoreboard" class="divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+
+            <!-- Older number tiles and table: still filled in, but no longer shown -->
+            <div class="hidden" aria-hidden="true">
             <!-- Analytics KPI Grid -->
             <div id="similarityMetricsGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5">
                 <!-- Overall Match Score -->
@@ -526,33 +538,22 @@
                     </table>
                 </div>
             </div>
-        </section>
+            </div>
 
-        <!-- Primary Heart Rate Chart Card -->
-        <section class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
-            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
-                        <h2 class="text-base font-bold">Heart Rate Comparison (BPM)</h2>
-                    </div>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                        Touch or hover on the graph to see each device's exact BPM at that moment.
-                    </p>
-                </div>
-
+            <!-- Heart rate chart -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/80">
                 <!-- Chart Controls -->
                 <div class="flex flex-wrap items-center gap-2">
                     <!-- X-Axis Mode Switcher -->
                     <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-medium">
                         <button data-xaxis="elapsed" class="xaxis-btn px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all">
-                            Elapsed Time
+                            Time
                         </button>
                         <button data-xaxis="distance" class="xaxis-btn px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
-                            Distance (km)
+                            Distance
                         </button>
                         <button data-xaxis="timestamp" class="xaxis-btn px-3 py-1.5 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all">
-                            Clock Time
+                            Clock
                         </button>
                     </div>
 
@@ -572,11 +573,6 @@
                         <span>Show Δ Error Curve</span>
                     </button>
 
-                    <!-- Export High-Res Chart Image Button -->
-                    <button id="openExportModalBtn" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
-                        <i data-lucide="image-down" class="w-3.5 h-3.5"></i>
-                        <span>Export HR Chart Image</span>
-                    </button>
                 </div>
             </div>
 
@@ -624,61 +620,60 @@
         <!-- Secondary Grid: GPS Map Comparison & Elevation Profile -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- GPS Track Overlay Card -->
-            <div class="lg:col-span-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="map-pin" class="w-4 h-4 text-rose-500"></i>
-                            <h2 class="text-base font-bold">GPS Track & Dropout Comparison</h2>
-                            <button type="button" id="openGpsMethodBtn" class="p-1 -m-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer" aria-label="How the GPS score works" title="How the score works">
-                                <i data-lucide="info" class="w-4 h-4"></i>
-                            </button>
+            <div id="gpsPanel" class="lg:col-span-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col space-y-4">
+                <div>
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-violet-500"></i>
+                        <h2 class="text-base font-bold">GPS</h2>
+                        <button type="button" id="openGpsMethodBtn" class="p-1 -m-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer" aria-label="How the GPS score works" title="How the score works">
+                            <i data-lucide="info" class="w-4 h-4"></i>
+                        </button>
                             <span id="offlineMapBadge" class="hidden text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-400 border border-violet-500/20">
                                 Vector Grid
                             </span>
-                        </div>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Spatial track closeness, GPS signal dropouts & map overlay
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <!-- Interactive Map Layer Switcher (Street Map / OSM Classic / Satellite / Blank Grid) -->
-                        <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
-                            <button data-mapstyle="osm" class="dashboard-mapstyle-btn px-2 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all cursor-pointer" title="Street Map (Works locally & remotely with zero API keys)">
-                                Street Map
-                            </button>
-                            <button data-mapstyle="osm_classic" class="dashboard-mapstyle-btn px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer" title="Classic OpenStreetMap Style">
-                                OSM
-                            </button>
-                            <button data-mapstyle="satellite" class="dashboard-mapstyle-btn px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
-                                Satellite
-                            </button>
-                            <button data-mapstyle="grid" class="dashboard-mapstyle-btn px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
-                                Blank Grid
-                            </button>
-                        </div>
-                        <button id="fitMapBoundsBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer">
-                            <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Center
-                        </button>
-                        <button id="openGpsExportModalBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
-                            <i data-lucide="map" class="w-3.5 h-3.5"></i>
-                            <span>Export GPS Map Image</span>
+                        <span class="flex-1"></span>
+                        <button id="openGpsExportModalBtn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Export</span>
                         </button>
                     </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">How closely each device's route matched the GPS reference, and any signal dropouts.</p>
                 </div>
 
                 <!-- Independent GPS Track Reference / Pair Selector Bar -->
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div class="flex flex-wrap items-center gap-1.5 w-full min-w-0">
-                        <span class="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400 whitespace-nowrap">
-                            <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+                        <span class="inline-flex items-center gap-1 font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             <span id="gpsCompareLabelA">GPS Ref / Track A:</span>
                         </span>
                         <select id="gpsCompareSelectA" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
                         <span id="gpsCompareVsLabel" class="text-slate-400 font-bold">vs</span>
                         <select id="gpsCompareSelectB" class="flex-1 basis-40 min-w-0 max-w-full truncate bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2 py-1 font-medium focus:outline-none focus:ring-2 focus:ring-rose-500"></select>
                     </div>
-                    <span class="text-[11px] text-slate-400 font-mono">Independent from HR Reference</span>
+                </div>
+
+                <!-- Scoreboard: one row per device (tap a row for the full numbers) -->
+                <div id="gpsScoreboard" class="divide-y divide-slate-100 dark:divide-slate-800/80"></div>
+
+                <!-- Map style and centre, just above the map -->
+                <div class="flex flex-wrap items-center gap-1.5 pt-1">
+                    <!-- Interactive Map Layer Switcher (Street Map / OSM Classic / Satellite / Blank Grid) -->
+                    <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-xs font-medium">
+                        <button data-mapstyle="osm" class="dashboard-mapstyle-btn px-2 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all cursor-pointer" title="Street Map (Works locally & remotely with zero API keys)">
+                            Street
+                        </button>
+                        <button data-mapstyle="osm_classic" class="dashboard-mapstyle-btn px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer" title="Classic OpenStreetMap Style">
+                            OSM
+                        </button>
+                        <button data-mapstyle="satellite" class="dashboard-mapstyle-btn px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
+                            Satellite
+                        </button>
+                        <button data-mapstyle="grid" class="dashboard-mapstyle-btn px-2 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all cursor-pointer">
+                            Grid
+                        </button>
+                    </div>
+                    <button id="fitMapBoundsBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Center
+                    </button>
                 </div>
 
                 <!-- Map Container (with Offline Vector Canvas Fallback) -->
@@ -692,6 +687,8 @@
                     <canvas id="offlineVectorCanvas" class="hidden absolute inset-0 w-full h-full z-20 offline-vector-grid"></canvas>
                 </div>
 
+                <!-- Older number tiles and table: still filled in, but no longer shown -->
+                <div class="hidden" aria-hidden="true">
                 <!-- Enhanced GPS Closeness & Dropout Metrics Footer -->
                 <div id="gpsStatsFooter" class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1 text-center">
                     <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/50 dark:border-slate-800">
@@ -752,15 +749,16 @@
                         </table>
                     </div>
                 </div>
+                </div>
             </div>
 
-            <!-- Elevation Comparison Card -->
-            <div class="lg:col-span-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <!-- Elevation Comparison Card (hidden when no file has altitude) -->
+            <div id="elevPanel" class="lg:col-span-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col justify-between space-y-4">
                 <div class="flex items-center justify-between">
                     <div>
                         <div class="flex items-center gap-2">
                             <i data-lucide="mountain" class="w-4 h-4 text-orange-500"></i>
-                            <h2 class="text-base font-bold">Elevation Profile (Meters)</h2>
+                            <h2 class="text-base font-bold">Elevation</h2>
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                             Barometric altimeter vs. GPS altitude comparison
@@ -801,7 +799,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
                         <i data-lucide="route" class="w-4 h-4 text-sky-500"></i>
-                        <h2 class="text-base font-bold">Distance Comparison (km)</h2>
+                        <h2 class="text-base font-bold">Distance</h2>
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         How far each device measured over time, and how far ahead or behind the reference it was
@@ -848,7 +846,7 @@
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
                         <i data-lucide="flame" class="w-4 h-4 text-orange-500"></i>
-                        <h2 class="text-base font-bold">Calorie Comparison (kcal)</h2>
+                        <h2 class="text-base font-bold">Calories</h2>
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         Calories each device recorded for the whole workout. Each device estimates these its own way, so none is treated as the reference.
@@ -883,13 +881,14 @@
             </div>
         </section>
 
-        <!-- Summary Comparison Table -->
-        <section class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
-            <div class="flex items-center gap-2 mb-4">
+        <!-- Summary Comparison Table (folded away until opened) -->
+        <details class="group bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl">
+            <summary class="flex items-center gap-2 p-5 sm:px-6 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
                 <i data-lucide="table-2" class="w-4 h-4 text-violet-500"></i>
-                <h2 class="text-base font-bold">Full File Breakdown</h2>
-            </div>
-            <div class="overflow-x-auto">
+                <h2 class="text-base font-bold flex-1">Full file breakdown</h2>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"></i>
+            </summary>
+            <div class="overflow-x-auto px-5 sm:px-6 pb-5">
                 <table class="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400">
@@ -910,7 +909,7 @@
                     </tbody>
                 </table>
             </div>
-        </section>
+        </details>
     </main>
 
     <!-- Footer: version & change log -->
@@ -1701,8 +1700,10 @@
             });
             // Long device names are shortened in every chart legend so they fit on a phone
             const defaultLegendLabels = Chart.defaults.plugins.legend.labels.generateLabels;
+            // Legends: small solid dots, so they take less room
             Chart.defaults.plugins.legend.labels.generateLabels = chart => defaultLegendLabels(chart)
-                .map(l => ({ ...l, text: (l.text || '').length > 30 ? l.text.slice(0, 29) + '…' : l.text }));
+                .map(l => ({ ...l, fillStyle: l.strokeStyle || l.fillStyle, lineWidth: 0, pointStyle: 'circle', text: (l.text || '').length > 30 ? l.text.slice(0, 29) + '…' : l.text }));
+            Chart.defaults.plugins.legend.labels.boxHeight = 7;
             // Every chart: the pop-up / readout goes away as soon as the finger is lifted
             // After a quick tap, phones also send pretend mouse events (move / click) at the same spot.
             // Charts would treat those as a hovering mouse and bring the pop-up straight back, so ignore them.
@@ -1734,6 +1735,8 @@
 
         const state = {
             tracks: [],         // Array of parsed track objects
+            expandedTrackIds: new Set(), // Device rows opened to show their settings
+            syncInfoOpen: false, // Sync explanation opened with the i button
             comparisonMode: 'pairwise', // 'pairwise' | 'reference'
             gpsComparisonMode: 'pairwise', // 'pairwise' | 'reference'
             referenceTrackId: null, // User-marked known-good HR Reference device ID
@@ -1861,6 +1864,9 @@
             if (resyncLink) resyncLink.classList.toggle('hidden', !(state.tracks.length >= 2 && state.syncStateMode !== 'gps'));
             const resetLink = document.getElementById('globalResetSyncBtn');
             if (resetLink) resetLink.classList.toggle('hidden', state.syncStateMode === 'reset' && state.tracks.length >= 2);
+            // The explanation stays tucked away unless asked for, or the timing was changed from the automatic clock sync
+            const syncBox = document.getElementById('globalSyncToolbar');
+            if (syncBox) syncBox.classList.toggle('hidden', !(state.syncInfoOpen || (state.tracks.length >= 2 && state.syncStateMode !== 'gps')));
             // Describe what is actually happening right now
             const desc = document.getElementById('syncDescription');
             if (desc) {
@@ -1876,6 +1882,9 @@
                 }
             }
 
+            pillWrap.style.display = state.tracks.length ? '' : 'none';
+            const infoBtn = document.getElementById('syncInfoBtn');
+            if (infoBtn) infoBtn.style.display = state.tracks.length ? '' : 'none';
             if (state.tracks.length < 2) {
                 pill.textContent = 'Auto-Sync Ready';
                 pillWrap.className = 'shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold px-2 py-1 rounded-full bg-orange-400/15 text-orange-600 dark:text-orange-300 border border-orange-400/30';
@@ -2015,17 +2024,17 @@
             const gpsSelB = document.getElementById('gpsCompareSelectB');
 
             if (state.comparisonMode === 'reference') {
-                if (labelA) labelA.textContent = 'HR Reference:';
+                if (labelA) labelA.textContent = 'Reference';
                 if (vsLabel) vsLabel.classList.add('hidden');
                 if (selB) selB.classList.add('hidden');
-                if (gpsLabelA) gpsLabelA.textContent = 'GPS Reference:';
+                if (gpsLabelA) gpsLabelA.textContent = 'Reference';
                 if (gpsVsLabel) gpsVsLabel.classList.add('hidden');
                 if (gpsSelB) gpsSelB.classList.add('hidden');
             } else {
-                if (labelA) labelA.textContent = 'HR Compare:';
+                if (labelA) labelA.textContent = 'Compare';
                 if (vsLabel) vsLabel.classList.remove('hidden');
                 if (selB) selB.classList.remove('hidden');
-                if (gpsLabelA) gpsLabelA.textContent = 'GPS Compare:';
+                if (gpsLabelA) gpsLabelA.textContent = 'Compare';
                 if (gpsVsLabel) gpsVsLabel.classList.remove('hidden');
                 if (gpsSelB) gpsSelB.classList.remove('hidden');
             }
@@ -2825,6 +2834,16 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.31',
+                date: '13 Dec 2026',
+                changes: [
+                    'Tidier layout. Once files are loaded, the big drop box becomes a small Add files button, and each device is one short row: tap it to change its name, firmware, sensor type, sync or reference.',
+                    'Heart rate and GPS now show a scoreboard: one row per device with its score and key numbers. Tap a row for the full details.',
+                    'Every section has its Export button in the same place, the sync explanation sits behind an i button, elevation is hidden when the files have no altitude, and the full file breakdown is folded away until you open it.',
+                    'The previous version is kept at truetrace.fit/archive/TrueTrace_v2.30.html.'
+                ]
+            },
             {
                 version: '2.30',
                 date: '13 Dec 2026',
@@ -3702,10 +3721,24 @@
             renderFileList();
             renderCompareSelectors();
             renderSimilarityAnalytics();
+            updateSectionVisibility();
             renderCharts();
             renderMapTracks();
             renderSummaryTable();
             if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+
+        // Hide sections that have nothing to show (e.g. elevation when no file has altitude); the GPS card then uses the full width
+        function updateSectionVisibility() {
+            const hasAlt = state.tracks.some(t => t.visible && t.points.some(p => p.alt != null));
+            const elev = document.getElementById('elevPanel'), gps = document.getElementById('gpsPanel');
+            if (!elev || !gps) return;
+            const wasHidden = elev.classList.contains('hidden');
+            const hide = state.tracks.length > 0 && !hasAlt;
+            elev.classList.toggle('hidden', hide);
+            gps.classList.toggle('lg:col-span-6', !hide);
+            gps.classList.toggle('lg:col-span-12', hide);
+            if (wasHidden !== hide && state.map) setTimeout(() => state.map.invalidateSize(), 0);
         }
 
         function setTrackOffsetSec(trackId, newOffsetSec, method = 'manual') {
@@ -3802,14 +3835,14 @@
         function sensorSelectHtml(trk, field, label, types, help) {
             const src = trk[field + 'Source'];
             const hint = !trk[field] ? '' : src === 'guess' ? 'from name' : FIRMWARE_SOURCE_TEXT[src] ? FIRMWARE_SOURCE_TEXT[src][0] : '';
-            return `<label class="inline-flex items-center gap-1.5" title="${help}">
-                <span>${label}</span>
-                <select data-id="${trk.id}" data-field="${field}" class="sensor-select font-mono text-[11px] pl-1 pr-1 py-0.5 rounded border ${trk[field] ? 'border-slate-300 dark:border-slate-600 border-solid' : 'border-dashed border-slate-300 dark:border-slate-600'} bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:border-rose-500 focus:outline-none">
+            return `<span title="${help}">${label}</span>
+            <span class="inline-flex items-center gap-1.5" title="${help}">
+                <select data-id="${trk.id}" data-field="${field}" aria-label="${label}" class="sensor-select font-mono text-[11px] pl-1 pr-1 py-0.5 rounded border ${trk[field] ? 'border-slate-300 dark:border-slate-600 border-solid' : 'border-dashed border-slate-300 dark:border-slate-600'} bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 focus:border-rose-500 focus:outline-none">
                     <option value="">not set</option>
                     ${Object.entries(types).map(([v, t]) => `<option value="${v}" ${trk[field] === v ? 'selected' : ''}>${t}</option>`).join('')}
                 </select>
                 ${hint ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">${hint}</span>` : ''}
-            </label>`;
+            </span>`;
         }
 
         function renderFileList() {
@@ -3819,6 +3852,14 @@
             const clearBtn = document.getElementById('clearAllBtn');
 
             badge.textContent = state.tracks.length;
+            // Once files are in, the big drop box gives way to a small Add files button
+            const hasFiles = state.tracks.length > 0;
+            document.getElementById('dropZone').classList.toggle('hidden', hasFiles);
+            document.getElementById('devicesPanel').classList.toggle('lg:col-span-12', hasFiles);
+            document.getElementById('devicesPanel').classList.toggle('lg:col-span-8', !hasFiles);
+            document.getElementById('devicesActions').classList.toggle('hidden', !hasFiles);
+            document.getElementById('devicesActions').classList.toggle('flex', hasFiles);
+            state.expandedTrackIds.forEach(id => { if (!state.tracks.some(t => t.id === id)) state.expandedTrackIds.delete(id); });
             if (state.tracks.length > 0) {
                 clearBtn.classList.remove('hidden');
                 clearBtn.classList.add('inline-flex');
@@ -3842,126 +3883,124 @@
                 const offsetVal = trk.timeOffsetSec || 0;
                 const offsetFormatted = `${offsetVal >= 0 ? '+' : ''}${offsetVal}s`;
 
-                let syncMethodBadge = '';
                 const isMismatch = clockMismatchTracks().some(m => m.t.id === trk.id);
-                if (isMismatch) {
-                    syncMethodBadge = `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/40">⚠ Different session${isHrRef ? ' · ★ Ref' : ''}</span>`;
-                } else if (isHrRef) {
-                    syncMethodBadge = `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30">★ Reference Clock (0s)</span>`;
-                } else if (trk.syncMethod === 'gps' || offsetVal === gpsClockDelta) {
-                    const sign = gpsClockDelta >= 0 ? '+' : '';
-                    syncMethodBadge = `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30">${sign}${gpsClockDelta}s Clock Sync</span>`;
-                } else {
-                    const gpsSign = gpsClockDelta >= 0 ? '+' : '';
-                    syncMethodBadge = `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-md bg-orange-400/15 text-orange-600 dark:text-orange-300 border border-orange-400/30">${offsetFormatted} Manual (Clock Δ: ${gpsSign}${gpsClockDelta}s)</span>`;
-                }
 
                 // Fine-grained slider: ±60 s around the clock-synced position, widened if the offset is outside it
                 const sliderMin = Math.min(gpsClockDelta - 60, offsetVal - 10);
                 const sliderMax = Math.max(gpsClockDelta + 60, offsetVal + 10);
                 const sliderPct = ((offsetVal - sliderMin) / (sliderMax - sliderMin)) * 100;
 
+                // Compact row: what the device is and how it's set up. Tap it to open the settings.
+                const isOpen = state.expandedTrackIds.has(trk.id);
+                const chip = (txt, cls, title = '') => `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${cls}"${title ? ` title="${title}"` : ''}>${txt}</span>`;
+                const greyChip = 'bg-slate-200/70 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300';
+                const sanity = offsetSanityCheck(trk);
+                let syncText;
+                if (isMismatch) syncText = '<span class="text-amber-600 dark:text-amber-400">⚠ different session</span>';
+                else if (isHrRef) syncText = 'ref clock';
+                else if (trk.syncMethod === 'gps' || offsetVal === gpsClockDelta) syncText = `sync ${gpsClockDelta >= 0 ? '+' : ''}${gpsClockDelta}s`;
+                else syncText = `<span class="text-orange-600 dark:text-orange-300">manual ${offsetFormatted} (clock ${gpsClockDelta >= 0 ? '+' : ''}${gpsClockDelta}s)</span>`;
+                const chips = [
+                    isHrRef ? chip('♥ HR ref', 'bg-rose-500/15 text-rose-600 dark:text-rose-300') : '',
+                    isGpsRef ? chip('⌖ GPS ref', 'bg-violet-500/15 text-violet-600 dark:text-violet-300') : '',
+                    HR_SENSOR_TYPES[trk.hrSensor] ? chip(HR_SENSOR_TYPES[trk.hrSensor], greyChip, 'HR sensor') : '',
+                    GPS_TYPES[trk.gpsType] ? chip(GPS_TYPES[trk.gpsType], greyChip, 'GPS type') : '',
+                    trk.firmware ? chip('FW ' + escapeHtml(trk.firmware), greyChip + ' font-mono', 'Firmware') : '',
+                    !trackHasGps(trk) ? chip('No GPS', 'border border-dashed border-slate-300 dark:border-slate-600 text-slate-400', 'No GPS positions in this file, so it is only used for heart rate') : '',
+                    !trk.visible ? chip('Hidden', 'bg-slate-500/20 text-slate-500') : ''
+                ].join('');
+                const btnBase = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer';
+                const offBtn = 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700';
+
                 return `
-                <div class="flex flex-col gap-2.5 p-3.5 rounded-xl ${(isHrRef || isGpsRef) ? 'bg-amber-500/5 dark:bg-amber-500/10 border-amber-500/40' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200/70 dark:border-slate-800'} border transition-all">
-                    <!-- Top Row: Device Name, Stats, UTC Start Badge & Independent HR / GPS Reference Actions -->
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <input type="color" value="${trk.color}" data-id="${trk.id}" class="color-picker w-6 h-6 rounded-lg cursor-pointer border-0 bg-transparent shrink-0" title="Change Track Color" />
-                            <div class="min-w-0">
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <input type="text" value="${escapeHtml(trk.name)}" data-id="${trk.id}" class="track-name-input font-semibold text-xs sm:text-sm bg-transparent border-b border-transparent hover:border-slate-300 dark:hover:border-slate-600 focus:border-rose-500 focus:outline-none truncate max-w-[180px] sm:max-w-xs" title="Click to rename device" />
-                                    <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 shrink-0">
-                                        ${trk.stats.avgHR ? trk.stats.avgHR + ' bpm avg' : 'No HR'}
-                                    </span>
-                                    ${syncMethodBadge}
-                                </div>
-                                <div class="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                    <span>${formatDuration(trk.stats.durationSec)}</span>
-                                    <span>•</span>
-                                    <span>${(trk.stats.distanceMeters / 1000).toFixed(2)} km</span>
-                                    <span>•</span>
-                                    <span>${trk.stats.pointCount.toLocaleString()} pts</span>
-                                    <span>•</span>
-                                    <span class="text-violet-500 dark:text-violet-400">Start: ${startUtcStr}</span>
-                                </div>
-                                <div>
-                                    <label class="mt-1 inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-500 dark:text-slate-400" title="Firmware version (shown on exported charts)${FIRMWARE_SOURCE_TEXT[trk.firmwareSource] ? '. ' + FIRMWARE_SOURCE_TEXT[trk.firmwareSource][1] : ''}">
-                                        <span>Firmware</span>
-                                        <input type="text" value="${escapeHtml(trk.firmware || '')}" data-id="${trk.id}" placeholder="add version" maxlength="24" class="fw-input w-[110px] font-mono text-[11px] px-1.5 py-0.5 rounded border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:border-rose-500 focus:border-solid focus:outline-none" />
-                                        ${trk.firmware && FIRMWARE_SOURCE_TEXT[trk.firmwareSource] ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">${FIRMWARE_SOURCE_TEXT[trk.firmwareSource][0]}</span>` : ''}
-                                    </label>
-                                </div>
-                                <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
-                                    ${trk.stats.avgHR ? sensorSelectHtml(trk, 'hrSensor', 'HR sensor', HR_SENSOR_TYPES, 'What measured heart rate on this device. Shown as a tag on the heart rate export.') : ''}
-                                    ${trk.stats.validGpsCount > 0 ? sensorSelectHtml(trk, 'gpsType', 'GPS', GPS_TYPES, 'What kind of GPS this device used. Shown as a tag on the GPS export.') : ''}
-                                </div>
-                                ${(trk.stuckRuns || []).length ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ ${trk.stuckRuns.map(r => `Stuck at ${r.bpm} bpm for ${formatDuration(r.sec)}`).join(', ')}: sensor probably lost contact, so ${trk.stuckRuns.length === 1 ? 'that part is' : 'those parts are'} ignored.</div>` : ''}
-                            </div>
+                <div class="rounded-xl border ${(isHrRef || isGpsRef) ? 'bg-amber-500/5 dark:bg-amber-500/10 border-amber-500/40' : 'bg-slate-50 dark:bg-slate-800/50 border-slate-200/70 dark:border-slate-800'} transition-all">
+                    <div data-toggle-track="${trk.id}" class="flex items-start gap-2.5 p-3 cursor-pointer select-none" role="button" aria-expanded="${isOpen}" title="${isOpen ? 'Close settings' : 'Tap for settings (name, firmware, sensor, sync)'}">
+                        <label data-no-toggle class="relative shrink-0 mt-1 w-3.5 h-3.5 rounded-full ring-2 ring-white/70 dark:ring-slate-900 cursor-pointer ${trk.visible ? '' : 'opacity-40'}" style="background:${trk.color}" title="Change colour">
+                            <input type="color" value="${trk.color}" data-id="${trk.id}" class="color-picker absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                        </label>
+                        <div class="min-w-0 flex-1">
+                            <div class="font-semibold text-[13px] sm:text-sm truncate ${trk.visible ? '' : 'opacity-60'}">${escapeHtml(trk.name)}</div>
+                            ${chips ? `<div class="mt-1 flex flex-wrap gap-1">${chips}</div>` : ''}
+                            <div class="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">${formatDuration(trk.stats.durationSec)} · ${(trk.stats.distanceMeters / 1000).toFixed(2)} km · ${trk.stats.avgHR ? trk.stats.avgHR + ' bpm avg' : 'no HR'} · ${syncText}</div>
+                            ${sanity && !isOpen ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ Sync looks off. Tap to check.</div>` : ''}
+                            ${(trk.stuckRuns || []).length ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ ${trk.stuckRuns.map(r => `Stuck at ${r.bpm} bpm for ${formatDuration(r.sec)}`).join(', ')}: sensor probably lost contact, so ${trk.stuckRuns.length === 1 ? 'that part is' : 'those parts are'} ignored.</div>` : ''}
                         </div>
-
-                        <div class="flex flex-wrap items-center gap-1.5 self-end sm:self-center shrink-0">
-                            <!-- Set as HR Reference Button -->
-                            <button type="button" data-id="${trk.id}" class="set-ref-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${isHrRef ? 'bg-rose-500 text-white border-rose-400 shadow-sm shadow-rose-500/20' : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-rose-500/50 hover:text-rose-500'}" title="Mark this device as your Heart Rate Reference (e.g., Polar H10 chest strap)">
-                                <i data-lucide="heart" class="w-3.5 h-3.5 ${isHrRef ? 'fill-white text-white' : ''}"></i>
-                                <span>${isHrRef ? 'HR Ref' : 'Set HR Ref'}</span>
-                            </button>
-
-                            <!-- Set as GPS Reference Button (Independent of HR Ref) -->
-                            ${trackHasGps(trk) ? `<button type="button" data-id="${trk.id}" class="set-gps-ref-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${isGpsRef ? 'bg-violet-600 text-white border-violet-500 shadow-sm shadow-violet-500/20' : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:border-violet-500/50 hover:text-violet-500'}" title="Mark this device as your GPS Track Reference (e.g., Garmin Fenix 9 Pro)">
-                                <i data-lucide="map-pin" class="w-3.5 h-3.5 ${isGpsRef ? 'fill-white text-white' : ''}"></i>
-                                <span>${isGpsRef ? 'GPS Ref' : 'Set GPS Ref'}</span>
-                            </button>` : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-dashed border-slate-300 dark:border-slate-600 text-slate-400 dark:text-slate-500" title="This device recorded no GPS positions (e.g. a heart-rate strap), so it's only used for heart-rate comparisons">
-                                <i data-lucide="map-pin" class="w-3.5 h-3.5"></i>
-                                <span>No GPS</span>
-                            </span>`}
-
-                            <!-- Toggle Visibility -->
-                            <button type="button" data-id="${trk.id}" class="toggle-vis-btn p-1.5 rounded-lg hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer" title="Show/Hide Track">
-                                <i data-lucide="${trk.visible ? 'eye' : 'eye-off'}" class="w-4 h-4 ${trk.visible ? '' : 'opacity-40'}"></i>
-                            </button>
-
-                            <!-- Remove Track -->
-                            <button type="button" data-id="${trk.id}" class="remove-trk-btn p-1.5 rounded-lg hover:bg-rose-500/10 text-slate-400 hover:text-rose-500 transition-colors cursor-pointer" title="Remove File">
-                                <i data-lucide="x" class="w-4 h-4"></i>
-                            </button>
-                        </div>
+                        <i data-lucide="chevron-down" class="w-4 h-4 mt-0.5 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}"></i>
                     </div>
 
-                    <!-- Bottom Row: Per-Track Fine-Tune Sync Buttons & Slider (±60 s around the clock offset) -->
-                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200/60 dark:border-slate-800/80 text-xs">
-                        <div class="w-full flex flex-col gap-1">
+                    <div class="${isOpen ? '' : 'hidden'} px-3 pb-3 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60 space-y-3">
+                        <div class="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                            <span>Name</span>
+                            <input type="text" value="${escapeHtml(trk.name)}" data-id="${trk.id}" class="track-name-input min-w-0 w-full font-sans font-semibold text-xs px-1.5 py-1 rounded border border-slate-300 dark:border-slate-600 bg-transparent text-slate-800 dark:text-slate-100 focus:border-rose-500 focus:outline-none" />
+                            <span>Firmware</span>
+                            <span class="inline-flex items-center gap-1.5" title="Firmware version (shown on exported charts)${FIRMWARE_SOURCE_TEXT[trk.firmwareSource] ? '. ' + FIRMWARE_SOURCE_TEXT[trk.firmwareSource][1] : ''}">
+                                <input type="text" value="${escapeHtml(trk.firmware || '')}" data-id="${trk.id}" placeholder="add version" maxlength="24" class="fw-input w-[110px] font-mono text-[11px] px-1.5 py-0.5 rounded border border-dashed border-slate-300 dark:border-slate-600 bg-transparent text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:border-rose-500 focus:border-solid focus:outline-none" />
+                                ${trk.firmware && FIRMWARE_SOURCE_TEXT[trk.firmwareSource] ? `<span class="text-[10px] text-slate-400 dark:text-slate-500">${FIRMWARE_SOURCE_TEXT[trk.firmwareSource][0]}</span>` : ''}
+                            </span>
+                            ${trk.stats.avgHR ? sensorSelectHtml(trk, 'hrSensor', 'HR sensor', HR_SENSOR_TYPES, 'What measured heart rate on this device. Shown as a tag on the heart rate export.') : ''}
+                            ${trk.stats.validGpsCount > 0 ? sensorSelectHtml(trk, 'gpsType', 'GPS', GPS_TYPES, 'What kind of GPS this device used. Shown as a tag on the GPS export.') : ''}
+                            <span>Start</span>
+                            <span class="text-violet-500 dark:text-violet-400">${startUtcStr} · ${trk.stats.pointCount.toLocaleString()} pts</span>
+                        </div>
+
+                        <!-- Sync offset: slider (±60 s around the clock offset) and fine-tune buttons -->
+                        <div class="space-y-1.5 text-xs">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                                     <i data-lucide="clock" class="w-3.5 h-3.5 text-orange-500 shrink-0"></i>Sync offset
                                 </span>
-                                <span data-offset-readout="${trk.id}" class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 min-w-[52px] text-center">
-                                ${offsetFormatted}
-                            </span>
+                                <span data-offset-readout="${trk.id}" class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 min-w-[52px] text-center">${offsetFormatted}</span>
                             </div>
                             <div class="offset-slider-wrap"><input type="range" min="${sliderMin}" max="${sliderMax}" step="1" value="${offsetVal}" data-id="${trk.id}" class="offset-slider w-full cursor-pointer" style="--pct:${sliderPct}%" aria-label="Sync offset in seconds" /></div>
-                            ${(() => { const w = offsetSanityCheck(trk); return w ? `
+                            ${sanity ? `
                             <div class="mt-1 p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/40 flex items-start gap-2">
                                 <span class="shrink-0 text-amber-500 leading-none mt-0.5">⚠</span>
                                 <div class="min-w-0 flex-1">
-                                    <p class="text-[11px] text-amber-800 dark:text-amber-200">${escapeHtml(offsetWarningText(trk, w))}</p>
-                                    <button type="button" data-fix-offset="${trk.id}" data-clock-off="${w.clockOff}" class="mt-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white bg-amber-500 hover:bg-amber-600 cursor-pointer">Re-sync by clock (${w.clockOff >= 0 ? '+' : ''}${w.clockOff}s)</button>
+                                    <p class="text-[11px] text-amber-800 dark:text-amber-200">${escapeHtml(offsetWarningText(trk, sanity))}</p>
+                                    <button type="button" data-fix-offset="${trk.id}" data-clock-off="${sanity.clockOff}" class="mt-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold text-white bg-amber-500 hover:bg-amber-600 cursor-pointer">Re-sync by clock (${sanity.clockOff >= 0 ? '+' : ''}${sanity.clockOff}s)</button>
                                 </div>
-                            </div>` : ''; })()}
+                            </div>` : ''}
+                            <div class="flex flex-wrap items-center gap-1">
+                                <button type="button" data-id="${trk.id}" data-step="-5" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track -5 seconds">-5s</button>
+                                <button type="button" data-id="${trk.id}" data-step="-1" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track -1 second">-1s</button>
+                                <button type="button" data-id="${trk.id}" data-step="1" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track +1 second">+1s</button>
+                                <button type="button" data-id="${trk.id}" data-step="5" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track +5 seconds">+5s</button>
+                                <button type="button" data-id="${trk.id}" class="trk-gps-sync-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-orange-400/15 hover:bg-orange-400/25 text-orange-600 dark:text-orange-300 border border-orange-400/30 transition-colors cursor-pointer" title="Sync this track to the Reference device by clock">Clock Sync</button>
+                                <button type="button" data-id="${trk.id}" class="trk-zero-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-rose-500/10 text-slate-500 hover:text-rose-500 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Reset this track offset to 0s">0s</button>
+                            </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-1">
-                            <button type="button" data-id="${trk.id}" data-step="-5" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track -5 seconds">-5s</button>
-                            <button type="button" data-id="${trk.id}" data-step="-1" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track -1 second">-1s</button>
-                            <button type="button" data-id="${trk.id}" data-step="1" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track +1 second">+1s</button>
-                            <button type="button" data-id="${trk.id}" data-step="5" class="step-sync-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Shift track +5 seconds">+5s</button>
-                            <button type="button" data-id="${trk.id}" class="trk-gps-sync-btn px-2 py-1 rounded-lg text-[11px] font-semibold bg-orange-400/15 hover:bg-orange-400/25 text-orange-600 dark:text-orange-300 border border-orange-400/30 transition-colors cursor-pointer" title="Sync this track to the Reference device by clock">Clock Sync</button>
-                            <button type="button" data-id="${trk.id}" class="trk-zero-btn px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-white dark:bg-slate-900 hover:bg-rose-500/10 text-slate-500 hover:text-rose-500 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer" title="Reset this track offset to 0s">0s</button>
+                        <div class="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-200/70 dark:border-slate-700/60">
+                            <button type="button" data-id="${trk.id}" class="set-ref-btn ${btnBase} ${isHrRef ? 'bg-rose-500 text-white border-rose-400' : offBtn + ' hover:border-rose-500/50 hover:text-rose-500'}" title="Use this device as the heart rate reference (e.g. a chest strap)">
+                                <i data-lucide="heart" class="w-3.5 h-3.5 ${isHrRef ? 'fill-white text-white' : ''}"></i><span>${isHrRef ? 'HR ref' : 'Set HR ref'}</span>
+                            </button>
+                            ${trackHasGps(trk) ? `<button type="button" data-id="${trk.id}" class="set-gps-ref-btn ${btnBase} ${isGpsRef ? 'bg-violet-600 text-white border-violet-500' : offBtn + ' hover:border-violet-500/50 hover:text-violet-500'}" title="Use this device as the GPS reference">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5 ${isGpsRef ? 'fill-white text-white' : ''}"></i><span>${isGpsRef ? 'GPS ref' : 'Set GPS ref'}</span>
+                            </button>` : ''}
+                            <button type="button" data-id="${trk.id}" class="toggle-vis-btn ${btnBase} ${offBtn} hover:text-slate-800 dark:hover:text-white" title="Show or hide this device on the charts">
+                                <i data-lucide="${trk.visible ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i><span>${trk.visible ? 'Hide' : 'Show'}</span>
+                            </button>
+                            <button type="button" data-id="${trk.id}" class="remove-trk-btn ${btnBase} ${offBtn} hover:border-rose-500/50 hover:text-rose-500" title="Remove this file">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i><span>Remove</span>
+                            </button>
                         </div>
                     </div>
                 </div>
             `}).join('');
 
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+
             // Bind controls
+            container.querySelectorAll('[data-toggle-track]').forEach(row => {
+                row.addEventListener('click', e => {
+                    if (e.target.closest('[data-no-toggle]')) return;
+                    const id = row.dataset.toggleTrack;
+                    if (state.expandedTrackIds.has(id)) state.expandedTrackIds.delete(id); else state.expandedTrackIds.add(id);
+                    renderFileList();
+                });
+            });
+            container.querySelectorAll('[data-no-toggle]').forEach(el => el.addEventListener('click', e => e.stopPropagation()));
+
             container.querySelectorAll('.set-ref-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     setReferenceTrack(btn.dataset.id);
@@ -4211,14 +4250,15 @@
                 return;
             }
 
-            const optionsHtml = state.tracks.map(t => `<option value="${t.id}">${escapeHtml(t.name)}</option>`).join('');
+            // The sensor type (if set) is shown with each name, so it's clear what the reference is
+            const optionsHtml = state.tracks.map(t => `<option value="${t.id}">${escapeHtml(t.name)}${HR_SENSOR_TYPES[t.hrSensor] ? ' · ' + HR_SENSOR_TYPES[t.hrSensor] : ''}</option>`).join('');
             selA.innerHTML = optionsHtml;
             selB.innerHTML = optionsHtml;
             selA.value = state.compareIdA;
             selB.value = state.compareIdB;
 
             const gpsOptionsHtml = state.tracks.map(t => trackHasGps(t)
-                ? `<option value="${t.id}">${escapeHtml(t.name)}</option>`
+                ? `<option value="${t.id}">${escapeHtml(t.name)}${GPS_TYPES[t.gpsType] ? ' · ' + GPS_TYPES[t.gpsType] : ''}</option>`
                 : `<option value="${t.id}" disabled>${escapeHtml(t.name)} (no GPS)</option>`).join('');
             if (gpsSelA) {
                 gpsSelA.innerHTML = gpsOptionsHtml;
@@ -4230,7 +4270,99 @@
             }
         }
 
+        // ===== Scoreboards: one row per device with its score, a bar and the key numbers =====
+        // Tap a row to see the rest of the numbers. Rows stay open across redraws.
+        const openScoreRows = new Set();
+        function scoreRowHtml(key, trk, score, band, keyStats, details, note) {
+            const open = openScoreRows.has(key);
+            const kv = ([k, v]) => `<span class="whitespace-nowrap">${k} <b class="font-semibold text-slate-800 dark:text-slate-100">${v}</b></span>`;
+            return `<div class="py-2.5">
+                <button type="button" data-score-row="${key}" class="w-full text-left cursor-pointer" aria-expanded="${open}">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${trk.color}"></span>
+                        <span class="flex-1 min-w-0 truncate text-[13px] font-semibold">${escapeHtml(trk.name)}</span>
+                        <span class="text-lg font-bold font-mono leading-none ${band.cls}">${(+score).toFixed(1)}</span>
+                        <span class="w-[58px] text-[11px] font-semibold ${band.cls}">${band.short}</span>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-180' : ''}"></i>
+                    </div>
+                    <div class="h-1.5 mt-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div class="h-full rounded-full" style="width:${Math.max(2, Math.min(100, score))}%;background:${trk.color}"></div></div>
+                    <div class="mt-1.5 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[11px] font-mono text-slate-500 dark:text-slate-400">${keyStats.map(kv).join('')}</div>
+                    ${note ? `<div class="mt-1 text-[11px] text-amber-600 dark:text-amber-400">${note}</div>` : ''}
+                </button>
+                <div class="${open ? '' : 'hidden'} mt-2 ml-[18px] grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                    ${details.filter(d => d && d[1] != null && d[1] !== '').map(([k, v]) => `<span>${k}</span><span class="text-slate-700 dark:text-slate-200">${v}</span>`).join('')}
+                </div>
+            </div>`;
+        }
+
+        function renderScoreboards() {
+            const hrEl = document.getElementById('hrScoreboard');
+            const gpsEl = document.getElementById('gpsScoreboard');
+            const empty = msg => `<p class="py-4 text-center text-xs text-slate-400">${msg}</p>`;
+            const fmtDiff = v => (v > 0 ? '+' : '') + v;
+
+            if (hrEl) {
+                const ref = SB.hrRef;
+                const rows = [...SB.hr].sort((a, b) => b.sim.matchScore - a.sim.matchScore);
+                hrEl.innerHTML = !ref ? empty('Load two or more files to compare heart rate.')
+                    : !rows.length ? empty(SB.mode === 'pairwise' ? 'Pick two different devices with heart rate to compare.' : `Load another device with heart rate to compare against ${escapeHtml(ref.name)}.`)
+                    : rows.map(({ challenger: c, sim }) => {
+                        const avgDiff = c.stats.avgHR && ref.stats.avgHR ? c.stats.avgHR - ref.stats.avgHR : null;
+                        return scoreRowHtml('hr:' + c.id, c, sim.matchScore, hrBand(sim.matchScore),
+                            [['off by', `${(+sim.mae).toFixed(1)} bpm`], ['trend', sim.correlation.toFixed(2)], ['±5 bpm', `${sim.within5Pct}%`]],
+                            [
+                                ['Score', scorePartsText(sim)],
+                                ['Avg error', `${sim.mae} bpm (RMSE ${sim.rmse})`],
+                                ['Within ±2 / ±5', `${sim.within2Pct}% / ${sim.within5Pct}%`],
+                                ['Biggest gap', `${sim.maxDiff} bpm`],
+                                ['Peaks', peakCaptureText(sim) ? `${peakCaptureText(sim)} (${sim.peakCapture.count})` : null],
+                                ['Avg / max HR', `${c.stats.avgHR || '—'}${avgDiff != null ? ` (${fmtDiff(avgDiff)})` : ''} / ${c.stats.maxHR || '—'} bpm`],
+                                ['Compared', `${sim.overlapCount.toLocaleString()} readings`]
+                            ],
+                            hrHasDropouts(sim) ? `HR dropouts: ${dropoutShortText(sim)}` : '');
+                    }).join('');
+            }
+
+            if (gpsEl) {
+                const ref = SB.gpsRef;
+                const rows = [...SB.gps].sort((a, b) => (b.sim.gpsMatchScore || 0) - (a.sim.gpsMatchScore || 0));
+                gpsEl.innerHTML = !ref || !trackHasGps(ref) ? empty('Load two or more files with GPS to compare routes.')
+                    : !rows.length ? empty(`Load a second device with GPS to compare against ${escapeHtml(ref.name)}.`)
+                    : rows.map(({ challenger: c, sim }) => {
+                        const lag = gpsLagText(sim, ref.name, c.name, true);
+                        return scoreRowHtml('gps:' + c.id, c, sim.gpsMatchScore, hrBand(sim.gpsMatchScore),
+                            [['gap', `${sim.meanGpsOffset} m`], ['≤10 m', `${sim.gpsWithin10mPct}%`], ['dist', `${fmtDiff(sim.distDiffMeters)} m`], ['drops', c.stats.dropoutCount]],
+                            [
+                                ['Score', gpsScorePartsText(sim)],
+                                ['Gap avg / median', `${sim.meanGpsOffset} m / ${sim.medianGpsOffset} m`],
+                                ['Within 5 / 10 m', `${sim.gpsWithin5mPct}% / ${sim.gpsWithin10mPct}%`],
+                                ['Biggest / P95', `${sim.maxGpsOffset} m / ${sim.p95GpsOffset} m`],
+                                ['Distance', `${(c.stats.distanceMeters / 1000).toFixed(2)} km (${fmtDiff(sim.distDiffMeters)} m, ${fmtDiff(sim.distDiffPct)}%)`],
+                                ['GPS dropouts', `${c.stats.dropoutCount} (${c.stats.totalDropoutSec}s lost)`]
+                            ],
+                            [lag ? `Timing: ${lag}` : '', gpsHasDropouts(sim) ? 'GPS dropouts lowered the score' : ''].filter(Boolean).join(' · '));
+                    }).join('');
+            }
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        }
+        document.addEventListener('click', e => {
+            const btn = e.target.closest('[data-score-row]');
+            if (!btn) return;
+            const key = btn.dataset.scoreRow;
+            if (openScoreRows.has(key)) openScoreRows.delete(key); else openScoreRows.add(key);
+            renderScoreboards();
+        });
+
+        // Latest comparisons, kept for the scoreboards (filled in by renderSimilarityDetails)
+        const SB = { mode: null, hr: [], gps: [], hrRef: null, gpsRef: null };
+
         function renderSimilarityAnalytics() {
+            renderSimilarityDetails();
+            renderScoreboards();
+        }
+
+        function renderSimilarityDetails() {
+            SB.mode = null; SB.hr = []; SB.gps = []; SB.hrRef = null; SB.gpsRef = null;
             const trkA = state.tracks.find(t => t.id === state.compareIdA);
             const trkB = state.tracks.find(t => t.id === state.compareIdB);
             const gpsTrkA = state.tracks.find(t => t.id === (state.gpsCompareIdA || state.compareIdA)) || trkA;
@@ -4279,6 +4411,7 @@
             if (state.comparisonMode === 'reference') {
                 const refComparisons = computeMasterReferenceComparisons(trkA);
                 const gpsRefComparisons = computeMasterReferenceComparisons(gpsTrkA, gpsCapableTracks(state.tracks.filter(t => t.visible)));
+                Object.assign(SB, { mode: 'reference', hr: refComparisons, gps: gpsRefComparisons.filter(c => c.sim.gpsMatchScore != null), hrRef: trkA, gpsRef: gpsTrkA });
                 if (hrRefContainer) hrRefContainer.classList.remove('hidden');
                 if (gpsRefContainer) gpsRefContainer.classList.remove('hidden');
                 if (hrRefHeading) hrRefHeading.textContent = `HR Master Reference: ${trkA.name} — vs. ${refComparisons.length} Challenger Track${refComparisons.length === 1 ? '' : 's'}`;
@@ -4431,6 +4564,12 @@
 
             const sim = computePairSimilarity(trkA, trkB);
             const gpsSim = computePairwiseGpsStats(gpsTrkA, gpsTrkB);
+            Object.assign(SB, {
+                mode: 'pairwise',
+                hr: sim && trkA.id !== trkB.id ? [{ challenger: trkB, sim }] : [],
+                gps: gpsSim && gpsTrkA && gpsTrkB && gpsTrkA.id !== gpsTrkB.id && gpsSim.gpsMatchScore != null ? [{ challenger: gpsTrkB, sim: gpsSim }] : [],
+                hrRef: trkA, gpsRef: gpsTrkA
+            });
 
             if (!sim) {
                 elMatch.textContent = 'N/A';
@@ -4822,8 +4961,8 @@
                             labels: {
                                 color: textColor,
                                 usePointStyle: true,
-                                boxWidth: 8,
-                                font: { family: 'Inter', size: 12, weight: '600' }
+                                boxWidth: 7,
+                                font: { family: 'Inter', size: 11, weight: '600' }
                             }
                         },
                         tooltip: { enabled: false, external: renderHrReadout }
@@ -8174,6 +8313,9 @@
                     updateAllVisuals();
                 });
             }
+
+            const syncInfoBtn = document.getElementById('syncInfoBtn');
+            if (syncInfoBtn) syncInfoBtn.addEventListener('click', () => { state.syncInfoOpen = !state.syncInfoOpen; updateSyncStatusPillUI(); });
 
             const globalResetSyncBtn = document.getElementById('globalResetSyncBtn');
             if (globalResetSyncBtn) {
