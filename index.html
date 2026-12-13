@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=88138dc8e6">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=5cc4fbd555">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -414,10 +414,6 @@
                         <button type="button" id="openHrMethodBtn" class="p-1 -m-1 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer" aria-label="How the heart-rate score works" title="How the score works">
                             <i data-lucide="info" class="w-4 h-4"></i>
                         </button>
-                        <span class="flex-1"></span>
-                        <button id="openExportModalBtn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Export</span>
-                        </button>
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">How closely each device's heart rate matched the reference.</p>
                 </div>
@@ -543,7 +539,7 @@
             <!-- Heart rate chart -->
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-4 border-t border-slate-100 dark:border-slate-800/80">
                 <!-- Chart Controls -->
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="w-full flex flex-wrap items-center gap-2">
                     <!-- X-Axis Mode Switcher -->
                     <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1 text-xs font-medium">
                         <button data-xaxis="elapsed" class="xaxis-btn px-3 py-1.5 rounded-lg bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white transition-all">
@@ -556,6 +552,11 @@
                             Clock
                         </button>
                     </div>
+
+                    <!-- Export the chart as an image: next to the chart it exports -->
+                    <button id="openExportModalBtn" class="ml-auto md:order-last shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Export</span>
+                    </button>
 
                     <!-- Smoothing Selector -->
                     <div class="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl text-xs">
@@ -577,7 +578,7 @@
             </div>
 
             <!-- Readout for the touched/hovered moment (replaces the floating tooltip box) -->
-            <div id="hrReadout" class="h-14 overflow-hidden flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
+            <div id="hrReadout" class="min-h-14 flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">
                 Touch the chart to see readings
             </div>
 
@@ -610,7 +611,7 @@
                     <span id="deltaSubChartTitle" class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Instant Heart Rate Error (Track B − Track A in BPM)</span>
                     <span class="text-[11px] font-mono text-slate-400">0 BPM = Perfect Agreement</span>
                 </div>
-                <div id="deltaReadout" data-readout-for="deltaChartCanvas" class="h-14 overflow-hidden flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Touch the chart to see readings</div>
+                <div id="deltaReadout" data-readout-for="deltaChartCanvas" class="min-h-14 flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Touch the chart to see readings</div>
                 <div class="relative h-36 w-full mt-2">
                     <canvas id="deltaChartCanvas"></canvas>
                 </div>
@@ -631,10 +632,6 @@
                             <span id="offlineMapBadge" class="hidden text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-md bg-violet-500/10 text-violet-400 border border-violet-500/20">
                                 Vector Grid
                             </span>
-                        <span class="flex-1"></span>
-                        <button id="openGpsExportModalBtn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
-                            <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Export</span>
-                        </button>
                     </div>
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">How closely each device's route matched the GPS reference, and any signal dropouts.</p>
                 </div>
@@ -671,8 +668,12 @@
                             Grid
                         </button>
                     </div>
-                    <button id="fitMapBoundsBtn" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer">
-                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i> Center
+                    <button id="fitMapBoundsBtn" class="p-2 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer" title="Centre the map on the routes" aria-label="Centre the map on the routes">
+                        <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">Center</span>
+                    </button>
+                    <!-- Export the map as an image: next to the map it exports -->
+                    <button id="openGpsExportModalBtn" class="ml-auto shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i><span>Export</span>
                     </button>
                 </div>
 
@@ -769,7 +770,7 @@
                     </span>
                 </div>
 
-                <div id="elevReadout" class="h-14 overflow-hidden flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Touch the chart to see readings</div>
+                <div id="elevReadout" class="min-h-14 flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Touch the chart to see readings</div>
                 <!-- Elevation Chart Canvas -->
                 <div class="relative h-72 sm:h-80 w-full">
                     <canvas id="elevationChartCanvas"></canvas>
@@ -812,7 +813,7 @@
 
             <div id="distanceEmpty" class="hidden py-10 text-center text-sm text-slate-400">Load at least one file with GPS distance to see this chart.</div>
             <div id="distanceCharts" class="space-y-3">
-                <div id="distReadout" class="h-14 overflow-hidden flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Touch the chart to see readings</div>
+                <div id="distReadout" class="min-h-14 flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Touch the chart to see readings</div>
                 <div class="relative h-64 sm:h-72 w-full">
                     <canvas id="distanceChartCanvas"></canvas>
                 </div>
@@ -2835,6 +2836,14 @@
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
             {
+                version: '2.32',
+                date: '13 Dec 2026',
+                changes: [
+                    'Chart readings are no longer cut off with three or more devices: the readout above each chart is now tall enough for every device.',
+                    'The heart rate and GPS Export buttons now sit right next to the chart and map they export.'
+                ]
+            },
+            {
                 version: '2.31',
                 date: '13 Dec 2026',
                 changes: [
@@ -3726,7 +3735,27 @@
             renderMapTracks();
             renderSummaryTable();
             if (typeof lucide !== 'undefined') lucide.createIcons();
+            sizeChartReadouts();
         }
+
+        // Each readout strip is made tall enough for every device's reading up front,
+        // so readings are never cut off and the chart below doesn't jump when touched.
+        function sizeChartReadouts() {
+            const names = state.tracks.filter(t => t.visible).map(t => escapeHtml(String(t.name).split(' (')[0]));
+            ['hrReadout', 'deltaReadout', 'elevReadout', 'distReadout'].forEach(id => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.style.minHeight = '';
+                if (!names.length || el.offsetParent === null) return;
+                const saved = el.innerHTML;
+                el.innerHTML = '<span class="font-mono font-semibold">00:00:00</span>' + names.map(n =>
+                    `<span class="inline-flex items-center gap-1.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0"></span><span class="truncate max-w-[9rem]">${n}</span><span class="font-mono font-semibold">no reading</span></span>`).join('')
+                    + (names.length === 2 ? '<span class="font-mono">Δ 000.0 BPM</span>' : '');
+                el.style.minHeight = el.offsetHeight + 'px';
+                el.innerHTML = saved;
+            });
+        }
+        window.addEventListener('resize', () => { clearTimeout(sizeChartReadouts.t); sizeChartReadouts.t = setTimeout(sizeChartReadouts, 200); });
 
         // Hide sections that have nothing to show (e.g. elevation when no file has altitude); the GPS card then uses the full width
         function updateSectionVisibility() {
@@ -8403,6 +8432,7 @@
                     state.showDeltaChart = !state.showDeltaChart;
                     deltaContainer.classList.toggle('hidden', !state.showDeltaChart);
                     renderCharts();
+                    sizeChartReadouts();
                 });
             }
 
