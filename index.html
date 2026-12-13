@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=5cc4fbd555">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=5af3dd321d">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -619,7 +619,7 @@
         </section>
 
         <!-- Secondary Grid: GPS Map Comparison & Elevation Profile -->
-        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <section id="gpsElevSection" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <!-- GPS Track Overlay Card -->
             <div id="gpsPanel" class="lg:col-span-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 flex flex-col space-y-4">
                 <div>
@@ -795,7 +795,7 @@
         </section>
 
         <!-- Distance Comparison -->
-        <section class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
+        <section id="distanceSection" class="bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <div class="flex items-center gap-2">
@@ -1579,6 +1579,14 @@
         // device's value there. Lift the finger / move the mouse away and the strip goes back to its hint.
         const READOUT_HINT = 'Touch the chart to see readings';
 
+        // Readout layout: the time on its own line (with any difference on the right), then one aligned row per device
+        // rows: [{ color, name, value (HTML) }]
+        function readoutHtml(timeText, rows, extraText = '') {
+            const head = `<div class="flex items-baseline justify-between gap-3 mb-1"><span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(timeText)}</span>${extraText ? `<span class="font-mono text-slate-500 dark:text-slate-400">${escapeHtml(extraText)}</span>` : ''}</div>`;
+            const body = rows.map(r => `<span class="w-2.5 h-2.5 rounded-full self-center" style="background:${r.color}"></span><span class="truncate min-w-0">${escapeHtml(String(r.name).split(' (')[0])}</span><span class="font-mono font-semibold text-right tabular-nums text-slate-800 dark:text-slate-100">${r.value}</span>`).join('');
+            return `<div class="w-full">${head}<div class="grid grid-cols-[auto_minmax(0,1fr)_auto] sm:grid-cols-[auto_minmax(0,1fr)_auto_auto_minmax(0,1fr)_auto] sm:max-w-3xl gap-x-2 gap-y-0.5 items-center sm:[&>*:nth-child(6n+4)]:ml-8">${body}</div></div>`;
+        }
+
         // Gaps in a time-ordered series of {x, t} points longer than HR_PAIR_MAX_GAP_SEC (t in seconds)
         function findHrGaps(data, tKey = 't') {
             const gapStarts = new Set();
@@ -1657,14 +1665,7 @@
                 }
                 const x = tooltip.dataPoints[0].parsed.x;
                 const rows = chartValuesAtX(chart, x);
-                const parts = [`<span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(fmtX(x))}</span>`];
-                rows.forEach(r => {
-                    const shortName = escapeHtml(String(r.label).split(' (')[0]);
-                    parts.push(`<span class="inline-flex items-center gap-1.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${r.color}"></span><span class="truncate max-w-[9rem]">${shortName}</span><span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${escapeHtml(fmtY(r.y))}</span></span>`);
-                });
-                const more = extra ? extra(rows) : '';
-                if (more) parts.push(`<span class="font-mono">${escapeHtml(more)}</span>`);
-                el.innerHTML = parts.join('');
+                el.innerHTML = readoutHtml(fmtX(x), rows.map(r => ({ color: r.color, name: r.label, value: escapeHtml(fmtY(r.y)) })), extra ? extra(rows) : '');
             };
         }
         function hideChartTooltip(chart) {
@@ -2836,6 +2837,14 @@
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
             {
+                version: '2.33',
+                date: '13 Dec 2026',
+                changes: [
+                    'Tidier chart readings: the time sits on its own line, and each device\'s reading lines up in a column underneath.',
+                    'Indoor workouts with no GPS in any file (e.g. strength) now hide the GPS and distance sections instead of showing them empty.'
+                ]
+            },
+            {
                 version: '2.32',
                 date: '13 Dec 2026',
                 changes: [
@@ -3741,16 +3750,14 @@
         // Each readout strip is made tall enough for every device's reading up front,
         // so readings are never cut off and the chart below doesn't jump when touched.
         function sizeChartReadouts() {
-            const names = state.tracks.filter(t => t.visible).map(t => escapeHtml(String(t.name).split(' (')[0]));
+            const names = state.tracks.filter(t => t.visible).map(t => t.name);
             ['hrReadout', 'deltaReadout', 'elevReadout', 'distReadout'].forEach(id => {
                 const el = document.getElementById(id);
                 if (!el) return;
                 el.style.minHeight = '';
                 if (!names.length || el.offsetParent === null) return;
                 const saved = el.innerHTML;
-                el.innerHTML = '<span class="font-mono font-semibold">00:00:00</span>' + names.map(n =>
-                    `<span class="inline-flex items-center gap-1.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0"></span><span class="truncate max-w-[9rem]">${n}</span><span class="font-mono font-semibold">no reading</span></span>`).join('')
-                    + (names.length === 2 ? '<span class="font-mono">Δ 000.0 BPM</span>' : '');
+                el.innerHTML = readoutHtml('00:00:00', names.map(n => ({ color: '#888', name: n, value: '000.0' })), names.length === 2 ? 'Δ 000.0 BPM' : '');
                 el.style.minHeight = el.offsetHeight + 'px';
                 el.innerHTML = saved;
             });
@@ -3759,15 +3766,24 @@
 
         // Hide sections that have nothing to show (e.g. elevation when no file has altitude); the GPS card then uses the full width
         function updateSectionVisibility() {
-            const hasAlt = state.tracks.some(t => t.visible && t.points.some(p => p.alt != null));
+            const vis = state.tracks.filter(t => t.visible);
+            const loaded = state.tracks.length > 0;
+            const hideElev = loaded && !vis.some(t => t.points.some(p => p.alt != null));
+            // Indoor workouts (e.g. strength) have no GPS at all: hide the GPS card and the distance chart
+            const hideGps = loaded && !state.tracks.some(trackHasGps);
+            const hideDist = loaded && !vis.some(t => trackHasGps(t) && t.stats.distanceMeters > 0);
             const elev = document.getElementById('elevPanel'), gps = document.getElementById('gpsPanel');
             if (!elev || !gps) return;
-            const wasHidden = elev.classList.contains('hidden');
-            const hide = state.tracks.length > 0 && !hasAlt;
-            elev.classList.toggle('hidden', hide);
-            gps.classList.toggle('lg:col-span-6', !hide);
-            gps.classList.toggle('lg:col-span-12', hide);
-            if (wasHidden !== hide && state.map) setTimeout(() => state.map.invalidateSize(), 0);
+            const gpsWasHidden = gps.classList.contains('hidden'), elevWasHidden = elev.classList.contains('hidden');
+            elev.classList.toggle('hidden', hideElev);
+            gps.classList.toggle('hidden', hideGps);
+            gps.classList.toggle('lg:col-span-6', !hideElev);
+            gps.classList.toggle('lg:col-span-12', hideElev);
+            elev.classList.toggle('lg:col-span-6', !hideGps);
+            elev.classList.toggle('lg:col-span-12', hideGps);
+            document.getElementById('gpsElevSection')?.classList.toggle('hidden', hideElev && hideGps);
+            document.getElementById('distanceSection')?.classList.toggle('hidden', hideDist);
+            if ((gpsWasHidden !== hideGps || elevWasHidden !== hideElev) && state.map) setTimeout(() => state.map.invalidateSize(), 0);
         }
 
         function setTrackOffsetSec(trackId, newOffsetSec, method = 'manual') {
@@ -4940,30 +4956,24 @@
                 }
                 const pts = tooltip.dataPoints;
                 const atX = pts[0].parsed.x;
-                const parts = [`<span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${formatXTick(atX)}</span>`];
+                const rows = [];
                 const readings = [];
+                const noReading = color => `<span class="font-sans" style="color:${color}">no reading</span>`;
                 pts.forEach(dp => {
-                    const shortName = escapeHtml(String(dp.dataset.label).split(' (')[0]);
                     const gap = bandAt(dp.dataset, atX);
                     if (!gap) readings.push(dp.parsed.y);
-                    const value = gap
-                        ? '<span class="font-semibold" style="color:' + dp.dataset.borderColor + '">no reading</span>'
-                        : `<span class="font-mono font-semibold text-slate-800 dark:text-slate-100">${Math.round(dp.parsed.y * 10) / 10}</span>`;
-                    parts.push(`<span class="inline-flex items-center gap-1.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${dp.dataset.borderColor}"></span><span class="truncate max-w-[9rem]">${shortName}</span>${value}</span>`);
+                    rows.push({ color: dp.dataset.borderColor, name: dp.dataset.label, value: gap ? noReading(dp.dataset.borderColor) : String(Math.round(dp.parsed.y * 10) / 10) });
                 });
                 // Devices with no reading at this moment (inside one of their dropouts)
                 if (chart) {
                     const listed = new Set(pts.map(dp => dp.datasetIndex));
                     chart.data.datasets.forEach((ds, i) => {
                         if (listed.has(i) || !chart.isDatasetVisible(i) || !bandAt(ds, atX)) return;
-                        const shortName = escapeHtml(String(ds.label).split(' (')[0]);
-                        parts.push(`<span class="inline-flex items-center gap-1.5 min-w-0"><span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${ds.borderColor}"></span><span class="truncate max-w-[9rem]">${shortName}</span><span class="font-semibold" style="color:${ds.borderColor}">no reading</span></span>`);
+                        rows.push({ color: ds.borderColor, name: ds.label, value: noReading(ds.borderColor) });
                     });
                 }
-                if (readings.length === 2) {
-                    parts.push(`<span class="font-mono">Δ ${Math.abs(readings[0] - readings[1]).toFixed(1)} BPM</span>`);
-                }
-                el.innerHTML = parts.join('');
+                const diff = readings.length === 2 ? `Δ ${Math.abs(readings[0] - readings[1]).toFixed(1)} BPM` : '';
+                el.innerHTML = readoutHtml(formatXTick(atX), rows, diff);
             };
 
             // 1. Primary Heart Rate Chart
