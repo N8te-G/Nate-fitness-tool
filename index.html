@@ -2194,11 +2194,13 @@
             const unitIdNode = creatorNode ? getChildByLocalName(creatorNode, 'UnitId') : null;
             const unitId = unitIdNode ? unitIdNode.textContent.trim() : '';
             const deviceSerial = /^[1-9]\d*$/.test(unitId) ? unitId : null;
+            let creatorIsActivityName = false; // GPX: the track's name is the activity's title (e.g. "Morning Run"), not the device
             if (!creatorName) {
                 const trkElement = xmlDoc.getElementsByTagName('trk')[0];
                 const gpxTrkName = trkElement ? getChildByLocalName(trkElement, 'name') : null;
                 if (gpxTrkName && gpxTrkName.textContent.trim()) {
                     creatorName = gpxTrkName.textContent.trim();
+                    creatorIsActivityName = true;
                 }
             }
 
@@ -2472,7 +2474,7 @@
             const baseLabel = fileName.replace(/\.(tcx|gpx|xml)$/i, '');
             return {
                 id,
-                name: creatorName ? `${baseLabel} (${creatorName})` : baseLabel,
+                name: shortDeviceName(baseLabel, creatorIsActivityName ? null : creatorName),
                 fileName,
                 deviceModel: creatorName || null,
                 deviceSerial,
@@ -2726,6 +2728,47 @@
             return null;
         }
 
+        // ===== Short device names =====
+        // e.g. "Fitbitedge_easyrun_13122026.tcx" made by "Fitbit Edge" -> "Fitbit Edge";
+        // "Polarh10_strength_11122026.tcx" made by the Polar Beat app -> "Polar H10".
+        const NAME_ACTIVITY_WORDS = new Set(['run', 'runs', 'running', 'easyrun', 'easy', 'longrun', 'long', 'tempo', 'intervals', 'interval', 'recovery', 'race', 'parkrun',
+            'strength', 'weights', 'gym', 'hiit', 'workout', 'training', 'walk', 'walking', 'hike', 'hiking', 'ride', 'riding', 'cycle', 'cycling', 'bike',
+            'swim', 'swimming', 'row', 'rowing', 'treadmill', 'indoor', 'outdoor', 'activity', 'export', 'exported', 'track', 'test', 'morning', 'afternoon', 'evening', 'lunch', 'night']);
+        // Apps and services that write files on a device's behalf: their name isn't the device's
+        const NAME_APP_CREATORS = /^(polar ?beat|polar ?flow|strava|health ?connect|google ?fit|gadgetbridge|runkeeper|apple ?health|zepp|garmin ?connect|fitbit|suunto ?app|coros|wahoo ?app|runalyze|intervals\.icu)$/i;
+        const NAME_BRANDS = ['garmin', 'polar', 'fitbit', 'google', 'pixel', 'coros', 'suunto', 'wahoo', 'apple', 'samsung', 'galaxy', 'amazfit', 'whoop', 'huawei', 'xiaomi', 'withings', 'oura', 'scosche', 'fenix', 'forerunner'];
+        const normName = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        function prettyNameToken(tok) {
+            const low = tok.toLowerCase();
+            const cap = w => w.charAt(0).toUpperCase() + w.slice(1);
+            const part = w => /^[a-z]{1,2}\d+$/.test(w) ? w.toUpperCase() : cap(w);  // "h10" -> "H10"
+            if (tok.slice(1) !== low.slice(1)) return tok;  // already has its own capitals: leave it
+            const brand = NAME_BRANDS.find(b => low.startsWith(b) && low.length > b.length);
+            return brand ? cap(brand) + ' ' + part(low.slice(brand.length)) : part(low);
+        }
+        function shortDeviceName(baseLabel, creatorName) {
+            const cleaned = String(baseLabel)
+                .replace(/\d{4}[-_.]\d{1,2}[-_.]\d{1,2}/g, ' ')          // 2026-12-10
+                .replace(/\d{1,2}[-_.]\d{1,2}[-_.]\d{2,4}/g, ' ')        // 10-12-2026
+                .replace(/\b\d{1,2}[:h]\d{2}\b/g, ' ');                   // 07:45
+            const kept = cleaned.split(/[_\s.\-]+/).filter(Boolean).filter(t =>
+                !/^\d{6,}$/.test(t) && !/^(19|20)\d{2}$/.test(t) && !NAME_ACTIVITY_WORDS.has(t.toLowerCase()));
+            const fileLabel = kept.map(prettyNameToken).join(' ').trim();
+            const creator = creatorName && !NAME_APP_CREATORS.test(creatorName.trim()) ? creatorName.trim() : '';
+            if (creator) {
+                const a = normName(fileLabel), b = normName(creator);
+                if (!a || a === b || b.includes(a)) return creator;
+                return `${fileLabel} (${creator})`;
+            }
+            return fileLabel || baseLabel;
+        }
+        // Two loaded devices with the same name get " 2", " 3"... so they can be told apart
+        function uniqueTrackName(name, others) {
+            const taken = new Set(others.map(t => t.name.toLowerCase()));
+            if (!taken.has(name.toLowerCase())) return name;
+            for (let i = 2; ; i++) if (!taken.has(`${name} ${i}`.toLowerCase())) return `${name} ${i}`;
+        }
+
         // ===== Remembered firmware =====
         // A typed version is saved under every identity the device has: its serial number (if the file records one),
         // the name you've given it (e.g. "pixel5-B") and its model. A new file is matched on the most specific one.
@@ -2836,6 +2879,14 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '2.34',
+                date: '13 Dec 2026',
+                changes: [
+                    'Shorter device names: worked out from the file and its name, e.g. "Fitbitedge_easyrun_13122026 (Fitbit Edge)" is now just "Fitbit Edge", and "Polarh10_strength_…" is "Polar H10". Dates and activity words are dropped, and app names like Polar Beat are ignored.',
+                    'Two devices with the same name get a number ("Fitbit Edge 2"), and a name you type for a watch is remembered for that watch next time.'
+                ]
+            },
             {
                 version: '2.33',
                 date: '13 Dec 2026',
@@ -4063,6 +4114,7 @@
                     const trk = state.tracks.find(t => t.id === e.target.dataset.id);
                     if (trk && e.target.value.trim()) {
                         trk.name = e.target.value.trim();
+                        if (trk.deviceSerial) savePref('name.sn.' + trk.deviceSerial, trk.name); // remembered for this watch
                         recallFirmware(trk); // a new name may match firmware remembered for that name
                         recallSensors(trk);
                         updateAllVisuals();
@@ -8236,6 +8288,10 @@
                     try {
                         const xmlText = await readFileAsText(file);
                         const track = parseActivityXML(xmlText, file.name);
+                        // A name you gave this exact watch before (matched by serial number) wins
+                        const savedName = track.deviceSerial ? loadPref('name.sn.' + track.deviceSerial) : null;
+                        if (savedName) track.name = savedName;
+                        track.name = uniqueTrackName(track.name, state.tracks);
                         recallFirmware(track);
                         recallSensors(track);
                         state.tracks.push(track);
