@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=5af3dd321d">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=ec7baa9ed7">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -762,7 +762,7 @@
                             <h2 class="text-base font-bold">Elevation</h2>
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                            Barometric altimeter vs. GPS altitude comparison
+                            Altitude recorded by each device
                         </p>
                     </div>
                     <span id="elevAxisBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500">
@@ -806,9 +806,15 @@
                         How far each device measured over time, and how far ahead or behind the reference it was
                     </p>
                 </div>
-                <span id="distAxisBadge" class="shrink-0 text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500">
-                    X: Elapsed Time
-                </span>
+                <div class="shrink-0 flex items-center gap-2">
+                    <span id="distAxisBadge" class="hidden sm:inline text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-500">
+                        X: Elapsed Time
+                    </span>
+                    <button id="openDistExportModalBtn" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-sm shadow-rose-500/25 transition-all flex items-center gap-1.5 cursor-pointer">
+                        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                        <span>Export</span>
+                    </button>
+                </div>
             </div>
 
             <div id="distanceEmpty" class="hidden py-10 text-center text-sm text-slate-400">Load at least one file with GPS distance to see this chart.</div>
@@ -1295,6 +1301,62 @@
 
             <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 flex items-center justify-center max-h-[62vh]">
                 <canvas id="calExportPreviewCanvas" width="2400" height="900" class="w-full h-auto max-h-[60vh] object-contain"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Distance Comparison Image Export Modal -->
+    <div id="distExportModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-5xl w-full p-5 sm:p-6 shadow-2xl space-y-4 my-8">
+            <div class="flex items-start sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-sky-500/10 text-sky-500 flex items-center justify-center shrink-0">
+                        <i data-lucide="route" class="w-5 h-5"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h3 class="text-sm sm:text-base font-bold">Export Distance Comparison (PNG)</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Total distance each device recorded, and how far ahead or behind the reference it was</p>
+                    </div>
+                </div>
+                <button id="closeDistExportModalBtn" class="shrink-0 -mt-1 -mr-1 sm:mt-0 p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/60 p-3.5 rounded-xl border border-slate-200/70 dark:border-slate-800">
+                <div class="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:flex-1 min-w-0">
+                    <div class="flex items-center gap-2 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Title:</span>
+                        <input id="distExportTitleInput" type="text" value="Distance Comparison" placeholder="e.g. Distance Comparison" class="flex-1 sm:flex-none min-w-0 sm:w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                    </div>
+                    <div class="flex items-center gap-2 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Workout:</span>
+                        <div class="relative flex-1 sm:flex-none min-w-0 sm:w-44"><input id="distExportWorkoutTypeInput" data-workout-type type="text" maxlength="40" placeholder="Type or pick" autocomplete="off" class="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg pl-2.5 pr-10 py-1.5 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-rose-500" /><select data-workout-pick aria-label="Pick a workout type" class="absolute inset-y-0 right-0 w-10 opacity-0 cursor-pointer"><option value="">Pick a workout type</option><option value="Easy run">Easy run</option><option value="Long run">Long run</option><option value="Tempo run">Tempo run</option><option value="Intervals">Intervals</option><option value="Race">Race</option><option value="Treadmill">Treadmill</option><option value="Strength">Strength</option><option value="Cycling">Cycling</option><option value="Indoor cycling">Indoor cycling</option><option value="Walk">Walk</option><option value="Hike">Hike</option><option value="Swim">Swim</option></select><svg aria-hidden="true" viewBox="0 0 24 24" class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></div>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Style:</span>
+                        <select id="distExportThemeSelect" class="flex-1 sm:flex-none min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none">
+                            <option value="dark">Dark Studio Theme</option>
+                            <option value="light">Clean White Paper Theme</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
+                        <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Resolution:</span>
+                        <select id="distExportResolutionSelect" class="flex-1 sm:flex-none min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-medium focus:outline-none cursor-pointer">
+                            <option value="1" selected>Standard (1×)</option>
+                            <option value="1.5">High (1.5×)</option>
+                            <option value="2">Maximum (2×)</option>
+                        </select>
+                    </div>
+                </div>
+                <button id="downloadDistExportPngBtn" class="w-full sm:w-auto justify-center inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 text-white shadow-md shadow-rose-500/25 transition-all cursor-pointer">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>Download PNG Image</span>
+                </button>
+            </div>
+
+            <div class="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-950 flex items-center justify-center max-h-[62vh]">
+                <canvas id="distExportPreviewCanvas" width="2400" height="900" class="w-full h-auto max-h-[60vh] object-contain"></canvas>
             </div>
         </div>
     </div>
@@ -2879,6 +2941,14 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '3.4',
+                date: '15 Dec 2026',
+                changes: [
+                    'New Distance export: the total distance every device recorded, how far each was from the reference (in metres and %), average pace, and a chart of the gap over the workout. Tap Export in the Distance section.',
+                    'Elevation section now says "Altitude recorded by each device". Files don\'t say whether altitude came from a barometer or GPS, so it no longer guesses.'
+                ]
+            },
             {
                 version: '3.3',
                 date: '13 Dec 2026',
@@ -5332,10 +5402,46 @@
 
         // Distance over time per device, plus each device's gap vs the GPS reference.
         // Always plotted against time (Elapsed or Clock) - plotting distance against distance would say nothing.
+        // Devices whose distance can be compared (GPS + some distance)
+        function distanceTracks(tracks) {
+            return tracks.filter(t => trackHasGps(t) && t.stats.distanceMeters > 0);
+        }
+        // Reference: the GPS reference / GPS "A" device when it has distance, else the first device with distance
+        function distanceReferenceTrack(distTracks) {
+            const wantedRefId = state.comparisonMode === 'reference' ? state.gpsReferenceTrackId : (state.gpsCompareIdA || state.gpsReferenceTrackId);
+            return distTracks.find(t => t.id === wantedRefId) || distTracks[0];
+        }
+        // Each device's distance at the reference's moments (time-aligned with sync offsets), minus the reference's.
+        // sec = the reference's elapsed seconds; y = metres ahead (+) or behind (−) the reference.
+        function distanceGapSeries(ref, others, everySec = 2) {
+            return others.map(trk => {
+                const times = trk.points.map(p => p.elapsedSec + (trk.timeOffsetSec || 0));
+                const dists = trk.points.map(p => p.distMeters);
+                const at = t => {
+                    if (t < times[0] || t > times[times.length - 1]) return null;
+                    let lo = 0, hi = times.length - 1;
+                    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (times[mid] <= t) lo = mid; else hi = mid; }
+                    const span = times[hi] - times[lo];
+                    return span > 0 ? dists[lo] + (t - times[lo]) / span * (dists[hi] - dists[lo]) : dists[lo];
+                };
+                const data = [];
+                let lastT = -Infinity;
+                for (const pt of ref.points) {
+                    const t = pt.elapsedSec + (ref.timeOffsetSec || 0);
+                    if (t - lastT < everySec) continue; // ~every 2 s keeps the chart light
+                    const d = at(t);
+                    if (d == null) continue;
+                    lastT = t;
+                    data.push({ sec: pt.elapsedSec, y: +(d - pt.distMeters).toFixed(1) });
+                }
+                return { trk, data };
+            });
+        }
+
         function renderDistanceCharts(visibleTracks, { gridColor, textColor, clockBase }) {
             if (state.distChart) { state.distChart.destroy(); state.distChart = null; }
             if (state.distGapChart) { state.distGapChart.destroy(); state.distGapChart = null; }
-            const distTracks = visibleTracks.filter(t => trackHasGps(t) && t.stats.distanceMeters > 0);
+            const distTracks = distanceTracks(visibleTracks);
             const emptyEl = document.getElementById('distanceEmpty');
             const chartsEl = document.getElementById('distanceCharts');
             const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
@@ -5366,34 +5472,9 @@
                 tension: 0.2
             }));
 
-            // Reference: the GPS reference / GPS "A" device when it has distance, else the first device with distance
-            const wantedRefId = state.comparisonMode === 'reference' ? state.gpsReferenceTrackId : (state.gpsCompareIdA || state.gpsReferenceTrackId);
-            const ref = distTracks.find(t => t.id === wantedRefId) || distTracks[0];
+            const ref = distanceReferenceTrack(distTracks);
             const others = distTracks.filter(t => t.id !== ref.id);
-
-            // Each device's distance at the reference's moments (time-aligned with sync offsets), minus the reference's
-            const gapSeries = others.map(trk => {
-                const times = trk.points.map(p => p.elapsedSec + (trk.timeOffsetSec || 0));
-                const dists = trk.points.map(p => p.distMeters);
-                const at = t => {
-                    if (t < times[0] || t > times[times.length - 1]) return null;
-                    let lo = 0, hi = times.length - 1;
-                    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (times[mid] <= t) lo = mid; else hi = mid; }
-                    const span = times[hi] - times[lo];
-                    return span > 0 ? dists[lo] + (t - times[lo]) / span * (dists[hi] - dists[lo]) : dists[lo];
-                };
-                const data = [];
-                let lastT = -Infinity;
-                for (const pt of ref.points) {
-                    const t = pt.elapsedSec + (ref.timeOffsetSec || 0);
-                    if (t - lastT < 2) continue; // ~every 2 s keeps the chart light
-                    const d = at(t);
-                    if (d == null) continue;
-                    lastT = t;
-                    data.push({ x: xOf(ref, pt.elapsedSec), y: +(d - pt.distMeters).toFixed(1) });
-                }
-                return { trk, data };
-            });
+            const gapSeries = distanceGapSeries(ref, others).map(({ trk, data }) => ({ trk, data: data.map(d => ({ x: xOf(ref, d.sec), y: d.y })) }));
 
             // Both charts share the same time range so they line up
             const allX = distDatasets.flatMap(d => d.data.map(p => p.x));
@@ -6682,6 +6763,226 @@
             } catch (err) {
                 console.error('Calorie PNG export error:', err);
                 showToast('Error generating calorie PNG: ' + err.message);
+            }
+        }
+
+        // ===== Distance Comparison export: total distance per device + gap to the reference over time =====
+        function renderDistExportCanvas() {
+            const canvas = document.getElementById('distExportPreviewCanvas');
+            if (!canvas) return;
+            const visible = state.tracks.filter(t => t.visible);
+            const distTracks = distanceTracks(visible.length ? visible : state.tracks);
+            if (!distTracks.length) return;
+            const ref = distanceReferenceTrack(distTracks);
+            const others = distTracks.filter(t => t.id !== ref.id);
+            const rows = [ref, ...others.slice().sort((a, b) => b.stats.distanceMeters - a.stats.distanceMeters)];
+            const gaps = distanceGapSeries(ref, others);
+            const isDark = (document.getElementById('distExportThemeSelect')?.value || 'dark') === 'dark';
+            const customTitle = (document.getElementById('distExportTitleInput')?.value || '').trim();
+
+            const W = 2400, rowH = 104, rowGap = 16;
+            const totTop = 190, totPadTop = 100;
+            const totH = totPadTop + rows.length * (rowH + rowGap) - rowGap + 36;
+            const hasGap = others.length > 0;
+            const gapTop = totTop + totH + 28, gapH = hasGap ? 560 : 0;
+            const kpiTop = gapTop + gapH + (hasGap ? 28 : 0), kpiH = 150;
+            const noteY = kpiTop + kpiH + 52;
+            const H = noteY + 90;
+            const scale = getExportScale('distExportResolutionSelect', W, H);
+            canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+            const bgPrimary = isDark ? '#090d16' : '#f8fafc';
+            const bgCard = isDark ? '#111827' : '#ffffff';
+            const borderCard = isDark ? '#1e293b' : '#e2e8f0';
+            const textMain = isDark ? '#f8fafc' : '#0f172a';
+            const textSub = isDark ? '#94a3b8' : '#64748b';
+            const gridLine = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(100, 116, 139, 0.16)';
+            const zeroLine = isDark ? 'rgba(148, 163, 184, 0.55)' : 'rgba(71, 85, 105, 0.55)';
+            ctx.fillStyle = bgPrimary; ctx.fillRect(0, 0, W, H);
+
+            const km = m => (m / 1000).toFixed(2);
+            const fmtM = m => `${m >= 0 ? '+' : '−'}${Math.abs(Math.round(m))} m`;
+            const pace = trk => {
+                const k = trk.stats.distanceMeters / 1000;
+                if (!(k > 0) || !(trk.stats.durationSec > 0)) return '';
+                const sPerKm = Math.round(trk.stats.durationSec / k);
+                return `${Math.floor(sPerKm / 60)}:${String(sPerKm % 60).padStart(2, '0')} /km`;
+            };
+            const card = (x, y, w, h, r = 20) => {
+                drawRoundedRect(ctx, x, y, w, h, r);
+                ctx.fillStyle = bgCard; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = borderCard; ctx.stroke();
+            };
+
+            // Header (same as the other exports)
+            const logo = 76, headerTextX = 60 + logo + 22;
+            drawAppLogo(ctx, 60, 40, logo, 17);
+            const badgeW = drawExportWorkoutBadge(ctx, W - 60, 34, 90, workoutDateLabel(ref), workoutType(), isDark, textMain);
+            const headerMaxW = W - headerTextX - 60 - (badgeW ? badgeW + 40 : 0);
+            drawExportTitle(ctx, customTitle, headerTextX, 74, headerMaxW, isDark, textMain);
+            drawExportSubheader(ctx, APP_URL_LABEL,
+                `Devices: ${distTracks.length}  •  Whole workout  •  Reference: ★ ${ref.name}`,
+                headerTextX, 110, headerMaxW, textMain, textSub, isDark);
+            drawExportWebsiteFooter(ctx, W, H, isDark, textSub);
+
+            // ---- Totals card: one row per device ----
+            const cardX = 60, cardW = W - 120;
+            card(cardX, totTop, cardW, totH);
+            ctx.textAlign = 'left'; ctx.fillStyle = textMain; ctx.font = 'bold 22px Inter, sans-serif';
+            ctx.fillText('TOTAL DISTANCE RECORDED', cardX + 32, totTop + 48);
+            ctx.fillStyle = textSub; ctx.font = '500 15px Inter, sans-serif';
+            ctx.fillText(`The final distance in each device's file. Differences are against the reference, ★ ${ref.name}.`, cardX + 32, totTop + 74);
+
+            const nameX = cardX + 32, nameW = 820;
+            const totX = nameX + nameW + 40;            // big total
+            const diffX = totX + 400;                    // "+43 m (+0.8%)"
+            const barX0 = diffX + 330, barX1 = cardX + cardW - 40;   // diverging bar around the reference
+            const barMid = (barX0 + barX1) / 2;
+            const maxAbs = Math.max(1, ...others.map(t => Math.abs(t.stats.distanceMeters - ref.stats.distanceMeters)));
+            const niceSteps = [10, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+            const barMax = niceSteps.find(v => v >= maxAbs) || Math.ceil(maxAbs / 1000) * 1000;
+            const rowsTop = totTop + totPadTop;
+            const rowsBottom = rowsTop + rows.length * (rowH + rowGap) - rowGap;
+            rows.forEach((t, i) => {
+                drawRoundedRect(ctx, nameX, rowsTop + i * (rowH + rowGap), cardW - 64, rowH, 14);
+                ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.55)' : '#f1f5f9'; ctx.fill();
+            });
+            if (hasGap) {
+                ctx.font = '500 14px JetBrains Mono, monospace'; ctx.textAlign = 'center';
+                [-barMax, 0, barMax].forEach(v => {
+                    const x = barMid + (v / barMax) * (barX1 - barMid);
+                    ctx.strokeStyle = v === 0 ? zeroLine : gridLine; ctx.lineWidth = v === 0 ? 2 : 1;
+                    ctx.beginPath(); ctx.moveTo(x, rowsTop - 6); ctx.lineTo(x, rowsBottom + 6); ctx.stroke();
+                    ctx.fillStyle = textSub;
+                    ctx.fillText(v === 0 ? 'ref' : fmtM(v), x, rowsTop - 16);
+                });
+            }
+            rows.forEach((t, i) => {
+                const y = rowsTop + i * (rowH + rowGap), cy = y + rowH / 2;
+                const isRef = t.id === ref.id;
+                drawRoundedRect(ctx, nameX + 14, y + 18, 10, rowH - 36, 5); ctx.fillStyle = t.color; ctx.fill();
+                const tagsW = drawDeviceTags(ctx, t, nameX + nameW - 10, cy - 6, textSub, 'gps');
+                ctx.textAlign = 'left'; ctx.fillStyle = textMain; ctx.font = 'bold 24px Inter, system-ui, sans-serif';
+                ctx.fillText(fitTextWithEllipsis(ctx, (isRef ? '★ ' : '') + t.name, nameW - 60 - tagsW), nameX + 40, cy - 4);
+                ctx.fillStyle = textSub; ctx.font = '500 16px JetBrains Mono, monospace';
+                ctx.fillText([`Recorded ${formatDuration(t.stats.durationSec)}`, pace(t) && `avg pace ${pace(t)}`].filter(Boolean).join('  ·  '), nameX + 40, cy + 26);
+                // total
+                ctx.fillStyle = textMain; ctx.font = 'bold 46px JetBrains Mono, monospace';
+                ctx.fillText(km(t.stats.distanceMeters), totX, cy + 16);
+                const nW = ctx.measureText(km(t.stats.distanceMeters)).width;
+                ctx.fillStyle = textSub; ctx.font = '600 22px JetBrains Mono, monospace';
+                ctx.fillText('km', totX + nW + 10, cy + 16);
+                // difference vs reference
+                if (isRef) {
+                    ctx.fillStyle = textSub; ctx.font = 'bold 18px Inter, sans-serif';
+                    ctx.fillText('REFERENCE', diffX, cy + 8);
+                } else {
+                    const dm = t.stats.distanceMeters - ref.stats.distanceMeters;
+                    ctx.fillStyle = t.color; ctx.font = 'bold 28px JetBrains Mono, monospace';
+                    ctx.fillText(fmtM(dm), diffX, cy + 2);
+                    ctx.fillStyle = textSub; ctx.font = '500 16px JetBrains Mono, monospace';
+                    ctx.fillText(`${dm >= 0 ? '+' : '−'}${Math.abs(dm / ref.stats.distanceMeters * 100).toFixed(1)}% ${dm >= 0 ? 'further' : 'shorter'}`, diffX, cy + 28);
+                    const bx = barMid + Math.max(-1, Math.min(1, dm / barMax)) * (barX1 - barMid);
+                    const left = Math.min(barMid, bx), w = Math.max(4, Math.abs(bx - barMid));
+                    drawRoundedRect(ctx, left, cy - 16, w, 32, 8);
+                    ctx.globalAlpha = 0.85; ctx.fillStyle = t.color; ctx.fill(); ctx.globalAlpha = 1;
+                }
+            });
+
+            // ---- Gap over time card ----
+            if (hasGap) {
+                card(cardX, gapTop, cardW, gapH);
+                ctx.textAlign = 'left'; ctx.fillStyle = textMain; ctx.font = 'bold 22px Inter, sans-serif';
+                ctx.fillText('DISTANCE GAP OVER THE WORKOUT', cardX + 32, gapTop + 48);
+                ctx.fillStyle = textSub; ctx.font = '500 15px Inter, sans-serif';
+                ctx.fillText(`Metres ahead (+) or behind (−) ★ ${ref.name} at the same moment, with each device's sync offset applied.`, cardX + 32, gapTop + 74);
+                const px0 = cardX + 130, px1 = cardX + cardW - 40, py0 = gapTop + 110, py1 = gapTop + gapH - 70;
+                const allY = gaps.flatMap(g => g.data.map(d => d.y));
+                const allS = gaps.flatMap(g => g.data.map(d => d.sec));
+                let yMin = Math.min(0, ...allY), yMax = Math.max(0, ...allY);
+                const span = Math.max(10, yMax - yMin);
+                const yStep = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000].find(v => span / v <= 6) || 1000;
+                yMin = Math.floor(yMin / yStep) * yStep; yMax = Math.ceil(yMax / yStep) * yStep;
+                if (yMax === yMin) yMax = yMin + yStep;
+                const sMin = Math.min(...allS), sMax = Math.max(sMin + 1, ...allS);
+                const X = sec => px0 + (sec - sMin) / (sMax - sMin) * (px1 - px0);
+                const Y = v => py1 - (v - yMin) / (yMax - yMin) * (py1 - py0);
+                ctx.font = '500 15px JetBrains Mono, monospace';
+                for (let v = yMin; v <= yMax + 1e-9; v += yStep) {
+                    ctx.strokeStyle = v === 0 ? zeroLine : gridLine; ctx.lineWidth = v === 0 ? 2 : 1;
+                    ctx.beginPath(); ctx.moveTo(px0, Y(v)); ctx.lineTo(px1, Y(v)); ctx.stroke();
+                    ctx.fillStyle = textSub; ctx.textAlign = 'right';
+                    ctx.fillText(v === 0 ? '0 m' : fmtM(v), px0 - 14, Y(v) + 5);
+                }
+                const ticks = 8;
+                ctx.textAlign = 'center';
+                for (let i = 0; i <= ticks; i++) {
+                    const sec = sMin + (sMax - sMin) * i / ticks;
+                    ctx.strokeStyle = gridLine; ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(X(sec), py0); ctx.lineTo(X(sec), py1); ctx.stroke();
+                    ctx.fillStyle = textSub; ctx.fillText(formatDuration(sec + (ref.timeOffsetSec || 0)), X(sec), py1 + 30);
+                }
+                gaps.forEach(({ trk, data }) => {
+                    if (!data.length) return;
+                    if (gaps.length === 1) {
+                        ctx.beginPath(); ctx.moveTo(X(data[0].sec), Y(0));
+                        data.forEach(d => ctx.lineTo(X(d.sec), Y(d.y)));
+                        ctx.lineTo(X(data[data.length - 1].sec), Y(0)); ctx.closePath();
+                        ctx.globalAlpha = 0.16; ctx.fillStyle = trk.color; ctx.fill(); ctx.globalAlpha = 1;
+                    }
+                    ctx.beginPath();
+                    data.forEach((d, i) => i ? ctx.lineTo(X(d.sec), Y(d.y)) : ctx.moveTo(X(d.sec), Y(d.y)));
+                    ctx.strokeStyle = trk.color; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+                });
+                // legend (only needed with 2+ compared devices)
+                if (gaps.length > 1) {
+                    let lx = px0; ctx.textAlign = 'left'; ctx.font = '600 16px Inter, sans-serif';
+                    gaps.forEach(({ trk }) => {
+                        ctx.fillStyle = trk.color; ctx.beginPath(); ctx.arc(lx + 7, py1 + 56, 7, 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = textSub; const label = fitTextWithEllipsis(ctx, trk.name, 420);
+                        ctx.fillText(label, lx + 22, py1 + 62); lx += ctx.measureText(label).width + 60;
+                    });
+                }
+            }
+
+            // ---- KPI cards ----
+            const byDist = distTracks.slice().sort((a, b) => b.stats.distanceMeters - a.stats.distanceMeters);
+            const hi = byDist[0], lo = byDist[byDist.length - 1];
+            const spread = hi.stats.distanceMeters - lo.stats.distanceMeters;
+            const finals = gaps.filter(g => g.data.length);
+            const worst = finals.flatMap(g => g.data.map(d => ({ y: d.y, trk: g.trk })))
+                .reduce((w, v) => Math.abs(v.y) > Math.abs(w.y) ? v : w, { y: 0, trk: null });
+            const shortName = t => t.name.replace(/\s*\([^()]*\)\s*$/, '') || t.name;
+            const kpis = [
+                { label: 'REFERENCE DISTANCE', val: `${km(ref.stats.distanceMeters)} km`, sub: shortName(ref), color: textMain },
+                { label: 'LONGEST', val: `${km(hi.stats.distanceMeters)} km`, sub: shortName(hi), color: hi.color },
+                { label: 'SPREAD (LONGEST − SHORTEST)', val: distTracks.length > 1 ? `${Math.round(spread)} m` : '—', sub: distTracks.length > 1 ? `${(spread / lo.stats.distanceMeters * 100).toFixed(1)}% · shortest ${shortName(lo)}` : 'Needs 2+ devices with distance', color: '#0ea5e9' },
+                { label: 'LARGEST GAP DURING WORKOUT', val: worst.trk ? fmtM(worst.y) : '—', sub: worst.trk ? shortName(worst.trk) : 'Needs 2+ devices with distance', color: '#f59e0b' }
+            ];
+            const kGap = 20, kW = (cardW - kGap * (kpis.length - 1)) / kpis.length;
+            kpis.forEach((k, i) => {
+                const kx = cardX + i * (kW + kGap);
+                card(kx, kpiTop, kW, kpiH, 16);
+                ctx.textAlign = 'left';
+                ctx.fillStyle = textSub; ctx.font = 'bold 15px Inter, sans-serif'; ctx.fillText(k.label, kx + 24, kpiTop + 38);
+                ctx.fillStyle = k.color; ctx.font = 'bold 38px JetBrains Mono, monospace'; ctx.fillText(k.val, kx + 24, kpiTop + 88);
+                ctx.fillStyle = textSub; ctx.font = '500 16px Inter, sans-serif'; ctx.fillText(fitTextWithEllipsis(ctx, k.sub, kW - 48), kx + 24, kpiTop + 122);
+            });
+
+            ctx.textAlign = 'left'; ctx.fillStyle = textSub; ctx.font = '500 16px Inter, sans-serif';
+            ctx.fillText('Totals are each file\'s own final distance. Average pace uses how long each device recorded, as devices are rarely started and stopped at exactly the same moment.', cardX, noteY);
+        }
+
+        function downloadExportedDistPNG() {
+            try {
+                renderDistExportCanvas();
+                const canvas = document.getElementById('distExportPreviewCanvas');
+                if (!canvas) return;
+                triggerCanvasPngDownload(canvas, `truetrace-distance-${exportFileStem()}.png`, 'Distance comparison PNG downloaded!');
+            } catch (err) {
+                console.error('Distance PNG export error:', err);
+                showToast('Error generating distance PNG: ' + err.message);
             }
         }
 
@@ -8529,6 +8830,7 @@
                         if (!document.getElementById('exportModal')?.classList.contains('hidden')) renderHrExportReportCanvas();
                         if (!document.getElementById('gpsExportModal')?.classList.contains('hidden')) renderGpsExportReportCanvas(false);
                         if (!document.getElementById('calExportModal')?.classList.contains('hidden')) renderCalExportCanvas();
+                        if (!document.getElementById('distExportModal')?.classList.contains('hidden')) renderDistExportCanvas();
                     };
                     if (immediate) run(); else timer = setTimeout(run, 350);
                 };
@@ -8682,6 +8984,23 @@
                 watchExportControl(document.getElementById(id), () => renderCalExportCanvas());
             });
 
+            // Distance Comparison Export Modal Controls
+            const distExportModal = document.getElementById('distExportModal');
+            document.getElementById('openDistExportModalBtn')?.addEventListener('click', () => {
+                if (!distanceTracks(state.tracks).length) {
+                    showToast('None of the loaded files include GPS distance.');
+                    return;
+                }
+                document.querySelectorAll('[data-workout-type]').forEach(o => { o.value = state.workoutType || ''; });
+                distExportModal.classList.remove('hidden');
+                renderDistExportCanvas();
+            });
+            document.getElementById('closeDistExportModalBtn')?.addEventListener('click', () => distExportModal.classList.add('hidden'));
+            document.getElementById('downloadDistExportPngBtn')?.addEventListener('click', () => downloadExportedDistPNG());
+            ['distExportTitleInput', 'distExportThemeSelect', 'distExportResolutionSelect'].forEach(id => {
+                watchExportControl(document.getElementById(id), () => renderDistExportCanvas());
+            });
+
             // High-Resolution GPS Export Modal Controls
             const gpsExportModal = document.getElementById('gpsExportModal');
             const openGpsExportModalBtn = document.getElementById('openGpsExportModalBtn');
@@ -8745,6 +9064,8 @@
                 ['exportResolutionSelect', 'hrExportResolution'],
                 ['calExportThemeSelect', 'calExportTheme'],
                 ['calExportResolutionSelect', 'calExportResolution'],
+                ['distExportThemeSelect', 'distExportTheme'],
+                ['distExportResolutionSelect', 'distExportResolution'],
                 ['gpsExportResolutionSelect', 'gpsExportResolution']
             ].forEach(([id, key]) => {
                 const sel = document.getElementById(id);
