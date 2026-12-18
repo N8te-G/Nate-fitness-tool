@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=9ef8285e68">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=56e778589f">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -999,11 +999,23 @@
                             <p class="mt-1 text-[13px]">When one device's heart rate goes up or down, does the other's do the same at the same time?</p>
                             <p class="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Example: lines that almost always move together score 98.</p>
                         </div>
+                        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-semibold uppercase tracking-wide text-rose-500">Mark 3 <span class="normal-case tracking-normal font-medium text-slate-400">· when there are peaks</span></div>
+                                    <div class="font-semibold text-slate-900 dark:text-white">Did it reach the peaks?</div>
+                                </div>
+                                <div class="shrink-0 text-right font-mono font-bold text-lg text-slate-900 dark:text-white">91<span class="text-xs font-medium text-slate-400">/100</span></div>
+                            </div>
+                            <p class="mt-1 text-[13px]">Only used when the reference has at least 5 clear peaks (a rise of 10+ bpm), like sets, intervals or hills. Each bpm a device's peaks typically fall short (or overshoot) loses 4.5 marks, so a smooth line that cuts off the tops can't score as well as one that follows the effort.</p>
+                            <p class="mt-1 text-[12px] text-slate-500 dark:text-slate-400">Example: peaks typically 2 bpm low scores 91.</p>
+                        </div>
                     </div>
                     <div class="mt-2 rounded-xl bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-[13px]">
-                        <strong class="text-slate-900 dark:text-white">Final score:</strong> roughly the average of the two marks, with Mark 1 counting a little more (65% / 35%). 89 and 98 give <strong class="text-slate-900 dark:text-white">92%</strong>.
+                        <strong class="text-slate-900 dark:text-white">Final score:</strong> roughly the average of the marks, with Mark 1 counting a little more. With fewer peaks, Marks 1 and 2 (65% / 35%): 89 and 98 give <strong class="text-slate-900 dark:text-white">92%</strong>. With 5+ peaks all three count (50% / 30% / 20%): 89, 98 and 91 give <strong class="text-slate-900 dark:text-white">92%</strong>.
                     </div>
                     <p class="mt-2 text-[13px]">If a device loses its heart-rate signal, it also loses marks for the time it had no reading.</p>
+                    <p class="mt-2 text-[13px]">If a device's heart rate looks <strong class="text-slate-900 dark:text-white">early</strong>, its card offers to shift it. No optical sensor can be ahead of the reference, so that's a clock difference, not the sensor. Devices that are <em>late</em> aren't moved: optical sensors really do lag a few seconds, and that's part of how accurate they are.</p>
                 </div>
                 <div>
                     <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Score bands</h4>
@@ -2952,6 +2964,14 @@
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
             {
+                version: '3.6',
+                date: '18 Dec 2026',
+                changes: [
+                    'Heart-rate score now counts peaks when the reference has 5+ clear peaks (sets, intervals, hills): 50% average error, 30% rising and falling together, 20% how close each device gets to the peaks. A smooth line that cuts off the tops of your sets no longer outscores one that follows the effort. With fewer peaks the score is worked out as before, and when a device follows the peaks well it barely changes.',
+                    'If a device\'s heart rate is consistently early compared with the reference, its card now says so and offers a one-tap "Shift" to line it up. No optical sensor can be ahead of the reference, so that\'s its clock being off. Late devices are left alone, as optical lag is part of their accuracy.'
+                ]
+            },
+            {
                 version: '3.5',
                 date: '18 Dec 2026',
                 changes: [
@@ -3499,8 +3519,14 @@
                 if (diffs.length >= 3) peakCapture = { count: diffs.length, diff: Math.round(median(diffs)), delay: Math.round(median(delays)), missed: diffs.filter(d => d <= -10).length };
             }
 
+            // Peak height: with 5+ clear peaks (strength sets, intervals), how close B's peaks got to A's, on the same
+            // scale as the average error (each bpm the typical peak is off loses 4.5 marks). Steady sessions have too
+            // few peaks to judge, so they keep the two-part score.
+            const peakScore = peakCapture && peakCapture.count >= 5 ? Math.max(0, 100 - Math.abs(peakCapture.diff) * 4.5) : null;
             // Accuracy: how closely B agrees while it has a reading
-            const accuracyScore = Math.min(100, Math.max(0, (maePenalty * 0.65 + corrScore * 0.35)));
+            const accuracyScore = Math.min(100, Math.max(0, peakScore == null
+                ? maePenalty * 0.65 + corrScore * 0.35
+                : maePenalty * 0.5 + corrScore * 0.3 + peakScore * 0.2));
             // Coverage: share of the shared recording time B actually had a heart-rate reading
             const coveragePct = coverageCandidates > 0 ? Math.min(100, (n / coverageCandidates) * 100) : 100;
             // Overall match = accuracy x coverage (a dropout second scores zero)
@@ -3514,6 +3540,7 @@
                 accuracyScore: +accuracyScore.toFixed(1),
                 hrDropoutCount: hrGapStarts.size,
                 peakCapture,
+                peakScore: peakScore == null ? null : +peakScore.toFixed(1),
                 coveragePct: +coveragePct.toFixed(1),
                 correlation: +r.toFixed(3),
                 mae: +mae.toFixed(2),
@@ -3925,6 +3952,44 @@
             if ((gpsWasHidden !== hideGps || elevWasHidden !== hideElev) && state.map) setTimeout(() => state.map.invalidateSize(), 0);
         }
 
+        // Early-clock check: an optical sensor can't see a heartbeat before the chest strap / reference does, so if
+        // a device lines up best when moved later, its clock (not its sensor) is off. Returns how many seconds to move
+        // it later (3–20), or 0. Late devices are never moved: optical lag is a real part of their accuracy.
+        const earlyShiftCache = new Map();
+        function earlyClockShift(ref, trk) {
+            if (!ref || !trk || ref.id === trk.id || !ref.stats.avgHR || !trk.stats.avgHR) return 0;
+            const key = [ref.id, trk.id, ref.timeOffsetSec || 0, trk.timeOffsetSec || 0].join('|');
+            if (earlyShiftCache.has(key)) return earlyShiftCache.get(key);
+            const bPts = trk.points.filter(p => p.hr != null), aPts = ref.points.filter(p => p.hr != null);
+            const bT = bPts.map(p => p.elapsedSec + (trk.timeOffsetSec || 0)), bH = bPts.map(p => p.hr);
+            const hrAt = t => {
+                if (t < bT[0] || t > bT[bT.length - 1]) return null;
+                let lo = 0, hi = bT.length - 1;
+                while (hi - lo > 1) { const m = (lo + hi) >> 1; if (bT[m] <= t) lo = m; else hi = m; }
+                const span = bT[hi] - bT[lo];
+                if (span > HR_PAIR_MAX_GAP_SEC) return null;
+                return span > 0 ? bH[lo] + (t - bT[lo]) / span * (bH[hi] - bH[lo]) : bH[lo];
+            };
+            const maeAt = k => {
+                let sum = 0, n = 0, last = -Infinity;
+                for (const p of aPts) {
+                    const t = p.elapsedSec + (ref.timeOffsetSec || 0);
+                    if (t - last < 2) continue;
+                    last = t;
+                    const v = hrAt(t - k);   // moving the device k s later = reading it k s earlier
+                    if (v == null) continue;
+                    sum += Math.abs(v - p.hr); n++;
+                }
+                return n >= 150 ? sum / n : null;
+            };
+            const base = maeAt(0);
+            let best = 0, bestMae = base;
+            if (base != null) for (let k = 1; k <= 20; k++) { const m = maeAt(k); if (m != null && m < bestMae) { bestMae = m; best = k; } }
+            const out = base != null && best >= 3 && bestMae <= base * 0.93 ? best : 0;
+            earlyShiftCache.set(key, out);
+            return out;
+        }
+
         function setTrackOffsetSec(trackId, newOffsetSec, method = 'manual') {
             const trk = state.tracks.find(t => t.id === trackId);
             if (!trk) return;
@@ -4107,6 +4172,13 @@
                             ${chips ? `<div class="mt-1 flex flex-wrap gap-1">${chips}</div>` : ''}
                             <div class="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">${formatDuration(trk.stats.durationSec)} · ${(trk.stats.distanceMeters / 1000).toFixed(2)} km · ${trk.stats.avgHR ? trk.stats.avgHR + ' bpm avg' : 'no HR'} · ${syncText}</div>
                             ${sanity && !isOpen ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ Sync looks off. Tap to check.</div>` : ''}
+                            ${(() => {
+                                const k = !isHrRef && !isMismatch && refTrack ? earlyClockShift(refTrack, trk) : 0;
+                                return k ? `<div data-no-toggle class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-amber-500/10 border border-amber-500/30 px-2 py-1.5 text-[11px] text-amber-800 dark:text-amber-200">
+                                    <span class="min-w-0">⏱ Heart rate looks <strong>${k} s early</strong> vs ★ ${escapeHtml(refTrack.name)}. An optical sensor can't be ahead of the reference, so its clock is probably off.</span>
+                                    <button type="button" data-early-shift="${trk.id}" data-sec="${k}" class="shrink-0 px-2 py-0.5 rounded-md bg-amber-500 hover:bg-amber-600 text-white font-semibold cursor-pointer">Shift +${k} s</button>
+                                </div>` : '';
+                            })()}
                             ${(trk.stuckRuns || []).length ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ ${trk.stuckRuns.map(r => `Stuck at ${r.bpm} bpm for ${formatDuration(r.sec)}`).join(', ')}: sensor probably lost contact, so ${trk.stuckRuns.length === 1 ? 'that part is' : 'those parts are'} ignored.</div>` : ''}
                         </div>
                         <i data-lucide="chevron-down" class="w-4 h-4 mt-0.5 shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}"></i>
@@ -4319,6 +4391,17 @@
 
             container.querySelectorAll('[data-fix-offset]').forEach(btn => {
                 btn.addEventListener('click', () => setTrackOffsetSec(btn.dataset.fixOffset, parseInt(btn.dataset.clockOff, 10) || 0, 'gps'));
+            });
+
+            container.querySelectorAll('[data-early-shift]').forEach(btn => {
+                btn.addEventListener('click', e => {
+                    e.stopPropagation();
+                    const trk = state.tracks.find(t => t.id === btn.dataset.earlyShift);
+                    if (!trk) return;
+                    const k = parseInt(btn.dataset.sec, 10) || 0;
+                    setTrackOffsetSec(trk.id, (trk.timeOffsetSec || 0) + k, 'manual');
+                    showToast(`${trk.name} moved ${k} s later to line up with the reference.`);
+                });
             });
 
             container.querySelectorAll('.step-sync-btn').forEach(btn => {
