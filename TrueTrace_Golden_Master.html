@@ -3557,7 +3557,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         // ===== Sensor type (what kind of HR sensor / GPS each device used) =====
         // Shown as tags on the exports so each image says what the scores were measured against.
         // Remembered the same way as firmware: serial, then name, then model.
-        const HR_SENSOR_TYPES = { chest: 'Chest strap', wrist: 'Wrist', arm: 'Arm band' };
+        const HR_SENSOR_TYPES = { chest: 'Chest strap', wrist: 'Wrist', arm: 'Bicep' };
         const GPS_TYPES = { multi: 'Multi-band', single: 'Single-band', phone: 'Phone' };
         function sensorKeys(trk, kind) {
             return firmwareKeys(trk).map(k => ({ key: kind + '.' + k.key.replace(/^fw\./, ''), source: k.source }));
@@ -3565,7 +3565,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
         function guessHrSensor(trk) {
             const s = (trk.name + ' ' + (trk.fileName || '') + ' ' + (trk.deviceModel || '')).toLowerCase();
             if (/\b(h10|h9|hrm|ecg|strap|chest)/.test(s)) return 'chest';
-            if (/verity|armband|arm band|\barm\b/.test(s)) return 'arm';
+            if (/verity|bicep|armband|arm band|\barm\b/.test(s)) return 'arm';
             return '';
         }
         function recallSensors(trk) {
@@ -3630,6 +3630,13 @@ svg.leaflet-image-layer.leaflet-interactive path {
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '3.5',
+                date: '18 Dec 2026',
+                changes: [
+                    'The "Arm band" HR sensor type is now called "Bicep", on the device card and on exports. Devices already set to Arm band switch over automatically, and files with "bicep" in the name are picked up as Bicep.'
+                ]
+            },
             {
                 version: '3.4',
                 date: '15 Dec 2026',
