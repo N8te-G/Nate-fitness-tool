@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=8994dece7a">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=a37bc5a526">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -847,6 +847,59 @@
                 </div>
             </div>
             <div id="distEstimates" class="hidden rounded-xl border border-dashed border-amber-500/50 bg-amber-500/5 p-3 space-y-2"></div>
+        </section>
+
+        <!-- Cadence -->
+        <section id="cadenceSection" class="hidden bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
+            <button id="cadToggle" type="button" aria-expanded="false" aria-controls="cadBody" class="w-full flex items-center justify-between gap-3 text-left cursor-pointer">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="footprints" class="w-4 h-4 text-violet-500"></i>
+                        <h2 class="text-base font-bold">Cadence</h2>
+                    </div>
+                    <p id="cadSubtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        Steps per minute, from devices that record it
+                    </p>
+                </div>
+                <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400">
+                    <span id="cadToggleText">Show</span>
+                    <i data-lucide="chevron-down" id="cadChevron" class="w-3.5 h-3.5 transition-transform"></i>
+                </span>
+            </button>
+            <div id="cadBody" class="hidden space-y-4 pt-4">
+            <div id="cadMissing" class="hidden flex items-start gap-2 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-[11px] text-slate-500 dark:text-slate-400">
+                <i data-lucide="info" class="w-3.5 h-3.5 shrink-0 mt-px"></i>
+                <span id="cadMissingText"></span>
+            </div>
+            <div>
+                <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1.5">Show heart rate from</div>
+                <div id="cadHrChips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+            <div id="cadReadout" class="min-h-14 flex flex-wrap items-center content-center gap-x-4 gap-y-1 px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800/70 text-xs text-slate-500 dark:text-slate-400" aria-live="polite">Touch the chart to see readings</div>
+            <div class="relative h-64 sm:h-72 w-full">
+                <canvas id="cadenceChartCanvas"></canvas>
+            </div>
+            <p id="cadHrNote" class="hidden text-[11px] text-slate-500 dark:text-slate-400">Heart rate is drawn dashed on the same scale (bpm). Where a wrist device's heart rate sits right on the cadence line for a while, it may have locked onto your steps instead of your pulse.</p>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-center">
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Average</div>
+                    <div id="cadAvg" class="text-sm font-bold font-mono mt-0.5">—</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Highest</div>
+                    <div id="cadMax" class="text-sm font-bold font-mono mt-0.5 text-violet-500">—</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Steps (est.)</div>
+                    <div id="cadSteps" class="text-sm font-bold font-mono mt-0.5">—</div>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Avg stride</div>
+                    <div id="cadStride" class="text-sm font-bold font-mono mt-0.5 text-sky-500">—</div>
+                </div>
+            </div>
+            <p id="cadSource" class="text-[11px] text-slate-500 dark:text-slate-400"></p>
+            </div>
         </section>
 
         <!-- Calorie Comparison -->
@@ -2318,6 +2371,7 @@
                     const lonNode = posNode ? (getChildByLocalName(posNode, 'LongitudeDegrees') || findDescendantByLocalName(posNode, 'LongitudeDegrees')) : null;
                     const altNode = getChildByLocalName(node, 'AltitudeMeters') || findDescendantByLocalName(node, 'AltitudeMeters');
                     const distNode = getChildByLocalName(node, 'DistanceMeters') || findDescendantByLocalName(node, 'DistanceMeters');
+                    const cadNode = findDescendantByLocalName(node, 'RunCadence');
 
                     const timestamp = timeNode ? Date.parse(timeNode.textContent.trim()) : null;
                     const hr = hrValNode ? parseFloat(hrValNode.textContent.trim()) : null;
@@ -2325,6 +2379,7 @@
                     const lon = lonNode ? parseFloat(lonNode.textContent.trim()) : null;
                     const alt = altNode ? parseFloat(altNode.textContent.trim()) : null;
                     const dist = distNode ? parseFloat(distNode.textContent.trim()) : null;
+                    const cadRaw = cadNode ? parseFloat(cadNode.textContent.trim()) : null;
 
                     if (Number.isFinite(timestamp) || Number.isFinite(hr) || (Number.isFinite(lat) && Number.isFinite(lon))) {
                         rawPoints.push({
@@ -2333,7 +2388,8 @@
                             lat: Number.isFinite(lat) ? lat : null,
                             lon: Number.isFinite(lon) ? lon : null,
                             alt: Number.isFinite(alt) ? alt : null,
-                            dist: Number.isFinite(dist) ? dist : null
+                            dist: Number.isFinite(dist) ? dist : null,
+                            cad: Number.isFinite(cadRaw) ? cadRaw * 2 : null
                         });
                     }
                 } else if (localTag === 'trkpt' || localTag === 'rtept') {
@@ -2353,6 +2409,8 @@
 
                     const timestamp = timeNode ? Date.parse(timeNode.textContent.trim()) : null;
                     const alt = eleNode ? parseFloat(eleNode.textContent.trim()) : null;
+                    const cadNodeG = findDescendantByLocalName(node, 'cad');
+                    const cadG = cadNodeG ? parseFloat(cadNodeG.textContent.trim()) : null;
 
                     if (Number.isFinite(timestamp) || Number.isFinite(hrVal) || (Number.isFinite(lat) && Number.isFinite(lon))) {
                         rawPoints.push({
@@ -2361,7 +2419,8 @@
                             lat: Number.isFinite(lat) ? lat : null,
                             lon: Number.isFinite(lon) ? lon : null,
                             alt: Number.isFinite(alt) ? alt : null,
-                            dist: null
+                            dist: null,
+                            cad: Number.isFinite(cadG) ? cadG * 2 : null
                         });
                     }
                 }
@@ -2402,7 +2461,8 @@
                     hr: Number.isFinite(pt.hr) ? pt.hr : null,
                     lat: Number.isFinite(pt.lat) ? pt.lat : null,
                     lon: Number.isFinite(pt.lon) ? pt.lon : null,
-                    alt: Number.isFinite(pt.alt) ? pt.alt : null
+                    alt: Number.isFinite(pt.alt) ? pt.alt : null,
+                    cad: Number.isFinite(pt.cad) ? pt.cad : null
                 };
             });
 
@@ -2996,6 +3056,15 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '3.10',
+                date: '22 Dec 2026',
+                changes: [
+                    'New Cadence section (steps per minute) for devices that record it, such as Garmin watches. It starts closed; tap Show to see the chart, average and highest cadence, estimated steps and average stride length.',
+                    'Pick any device\'s heart rate to draw on the cadence chart, to spot a wrist sensor that has locked onto your steps.',
+                    'A note says which devices have no cadence in their files, so it\'s clear why they aren\'t shown.'
+                ]
+            },
             {
                 version: '3.9',
                 date: '22 Dec 2026',
@@ -5478,7 +5547,125 @@
             });
 
             renderDistanceCharts(visibleTracks, { gridColor, textColor, clockBase });
+            renderCadenceChart(visibleTracks, { gridColor, textColor, clockBase });
             renderCalorieChart(visibleTracks, { gridColor, textColor });
+        }
+
+        // Cadence section: starts closed every visit; heart-rate overlay chosen per device (none to start)
+        const CADENCE_UI = { open: false, hrIds: new Set() };
+        document.addEventListener('click', e => {
+            const chip = e.target.closest && e.target.closest('[data-cad-hr]');
+            if (chip) {
+                const id = chip.dataset.cadHr;
+                CADENCE_UI.hrIds.has(id) ? CADENCE_UI.hrIds.delete(id) : CADENCE_UI.hrIds.add(id);
+                updateAllVisuals();
+                return;
+            }
+            if (e.target.closest && e.target.closest('#cadToggle')) {
+                CADENCE_UI.open = !CADENCE_UI.open;
+                updateAllVisuals();
+            }
+        });
+        // Cadence (steps per minute) from devices that record it; optional faint heart rate on the same scale
+        // Device name without the "(model)" part, for tight legends
+        function shortTrackName(trk) {
+            return trk.name.replace(/\s*\([^()]*\)\s*$/, '') || trk.name;
+        }
+        function trackCadenceStats(trk) {
+            const pts = trk.points.filter(p => p.cad != null);
+            if (pts.length < 30 || !pts.some(p => p.cad > 0)) return null;
+            let steps = 0, movingSec = 0, sum = 0;
+            for (let i = 1; i < pts.length; i++) {
+                const dt = Math.min(10, pts[i].elapsedSec - pts[i - 1].elapsedSec);
+                if (dt <= 0) continue;
+                steps += pts[i - 1].cad * dt / 60;
+                if (pts[i - 1].cad > 0) { movingSec += dt; sum += pts[i - 1].cad * dt; }
+            }
+            return { avg: movingSec ? Math.round(sum / movingSec) : null, max: Math.max(...pts.map(p => p.cad)), steps: Math.round(steps) };
+        }
+        function renderCadenceChart(visibleTracks, { gridColor, textColor, clockBase }) {
+            if (state.cadChart) { state.cadChart.destroy(); state.cadChart = null; }
+            const section = document.getElementById('cadenceSection');
+            const cadTracks = visibleTracks.filter(t => trackCadenceStats(t));
+            section?.classList.toggle('hidden', !cadTracks.length);
+            if (!cadTracks.length || !section) return;
+            const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+            const useClock = state.xAxisMode === 'timestamp';
+            const xOf = (trk, sec) => useClock ? clockBase + (sec + (trk.timeOffsetSec || 0)) * 1000 : sec + (trk.timeOffsetSec || 0);
+            const tickFmt = v => useClock ? new Date(v).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : formatDuration(v);
+            // Collapsed: only the header shows, and the chart isn't drawn
+            const open = CADENCE_UI.open;
+            document.getElementById('cadBody')?.classList.toggle('hidden', !open);
+            document.getElementById('cadToggle')?.setAttribute('aria-expanded', String(open));
+            setText('cadToggleText', open ? 'Hide' : 'Show');
+            document.getElementById('cadChevron')?.classList.toggle('rotate-180', open);
+            const firstStats = trackCadenceStats(cadTracks[0]);
+            setText('cadSubtitle', open ? 'Steps per minute, from devices that record it'
+                : `Steps per minute · avg ${firstStats.avg || '—'} spm · ${firstStats.steps.toLocaleString()} steps`);
+            if (!open) return;
+            // Say which devices have no cadence, so it's clear why they're missing
+            const noCad = visibleTracks.filter(t => !cadTracks.includes(t));
+            document.getElementById('cadMissing')?.classList.toggle('hidden', !noCad.length);
+            setText('cadMissingText', noCad.length
+                ? `No cadence from ${noCad.map(shortTrackName).join(', ').replace(/, ([^,]*)$/, ' or $1')}: ${noCad.length > 1 ? 'their files don\'t' : 'its file doesn\'t'} include it, so ${noCad.length > 1 ? 'they\'re' : 'it\'s'} not shown here.`
+                : '');
+            const hrTracks = visibleTracks.filter(t => t.points.some(p => p.hr != null));
+            [...CADENCE_UI.hrIds].forEach(id => { if (!hrTracks.some(t => t.id === id)) CADENCE_UI.hrIds.delete(id); });
+            const chipsEl = document.getElementById('cadHrChips');
+            if (chipsEl) chipsEl.innerHTML = hrTracks.map(t => {
+                const on = CADENCE_UI.hrIds.has(t.id);
+                return `<button type="button" data-cad-hr="${t.id}" aria-pressed="${on}" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${on ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white' : 'bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-700'}">
+                    <span class="w-2 h-2 rounded-full" style="background:${t.color}"></span>${escapeHtml(shortTrackName(t))}</button>`;
+            }).join('');
+            const showHr = CADENCE_UI.hrIds.size > 0;
+            document.getElementById('cadHrNote')?.classList.toggle('hidden', !showHr);
+            // light smoothing (5 s) so single-step jitter doesn't hide the shape
+            const smooth = (pts, key) => pts.map((p, i) => {
+                let s = 0, n = 0;
+                for (let j = i; j >= 0 && p.elapsedSec - pts[j].elapsedSec < 5; j--) { s += pts[j][key]; n++; }
+                return { x: p.elapsedSec, y: Math.round(s / n) };
+            });
+            const datasets = cadTracks.map(trk => {
+                const pts = trk.points.filter(p => p.cad != null);
+                return {
+                    label: cadTracks.length > 1 ? `Cadence · ${shortTrackName(trk)}` : 'Cadence',
+                    data: smooth(pts, 'cad').map(d => ({ x: xOf(trk, d.x), y: d.y })),
+                    borderColor: trk.color, borderWidth: 2, pointRadius: 0, tension: 0.2
+                };
+            });
+            if (showHr) {
+                hrTracks.filter(t => CADENCE_UI.hrIds.has(t.id)).forEach(trk => {
+                    const pts = trk.points.filter(p => p.hr != null);
+                    datasets.push({
+                        label: `HR · ${shortTrackName(trk)}`,
+                        data: smooth(pts, 'hr').map(d => ({ x: xOf(trk, d.x), y: d.y })),
+                        borderColor: trk.color + 'd9', borderWidth: 2, borderDash: [5, 3], pointRadius: 0, tension: 0.2
+                    });
+                });
+            }
+            state.cadChart = new Chart(document.getElementById('cadenceChartCanvas').getContext('2d'), {
+                type: 'line',
+                data: { datasets },
+                options: {
+                    responsive: true, maintainAspectRatio: false, animation: false,
+                    interaction: { mode: 'nearest', axis: 'x', intersect: false },
+                    plugins: {
+                        legend: { position: 'top', labels: { color: textColor, usePointStyle: true, boxWidth: 8 } },
+                        tooltip: { external: makeChartReadout('cadReadout', tickFmt, v => `${Math.round(v)}`) }
+                    },
+                    scales: {
+                        x: { type: 'linear', min: Math.min(...datasets.map(d => d.data[0]?.x ?? Infinity)), max: Math.max(...datasets.map(d => d.data[d.data.length - 1]?.x ?? -Infinity)), grid: { color: gridColor }, ticks: { color: textColor, maxTicksLimit: 8, callback: tickFmt } },
+                        y: { title: { display: true, text: showHr ? 'Steps/min · bpm' : 'Steps per minute', color: textColor }, grid: { color: gridColor }, ticks: { color: textColor }, min: 60, suggestedMax: 200 }
+                    }
+                }
+            });
+            const main = cadTracks[0], st = trackCadenceStats(main);
+            setText('cadAvg', st.avg ? `${st.avg} spm` : '—');
+            setText('cadMax', `${st.max} spm`);
+            setText('cadSteps', st.steps.toLocaleString());
+            const dist = main.stats.distanceMeters;
+            setText('cadStride', dist > 0 && st.steps > 0 ? `${(dist / st.steps).toFixed(2)} m` : '—');
+            setText('cadSource', `Figures from ${main.name}${cadTracks.length > 1 ? ` (first of ${cadTracks.length} devices with cadence)` : ''}. Steps are worked out from cadence; stride is its distance divided by those steps.`);
         }
 
         // Calories per device: a simple bar each (TCX only stores lap totals, so there is no over-time line).
