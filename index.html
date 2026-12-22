@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=56e778589f">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=8994dece7a">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,6 +54,7 @@
     (function () {
         const ICONS = {
             "chevron-down": [["path",{"d":"m6 9 6 6 6-6"}]],
+            "footprints": [["path",{"d":"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"}],["path",{"d":"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"}],["path",{"d":"M16 17h4"}],["path",{"d":"M4 13h4"}]],
             "plus": [["path",{"d":"M5 12h14"}],["path",{"d":"M12 5v14"}]],
             "check-circle-2": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 9-5.5 5.5L8 12"}]],
             "clock": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 6v6l4 2"}]],
@@ -845,6 +846,7 @@
                     <div id="distMaxGap" class="text-sm font-bold font-mono mt-0.5 text-amber-500">—</div>
                 </div>
             </div>
+            <div id="distEstimates" class="hidden rounded-xl border border-dashed border-amber-500/50 bg-amber-500/5 p-3 space-y-2"></div>
         </section>
 
         <!-- Calorie Comparison -->
@@ -1713,7 +1715,7 @@
                             ctx.font = '600 10px Inter, system-ui, sans-serif';
                             ctx.textAlign = 'center';
                             ctx.fillStyle = color;
-                            ctx.fillText('No HR', (px1 + px2) / 2, y);
+                            ctx.fillText(ds.gapLabel || 'No HR', (px1 + px2) / 2, y);
                             ctx.font = '500 10px JetBrains Mono, monospace';
                             const secs = Math.round(b.sec);
                             ctx.fillText(secs < 60 ? `${secs}s` : `${Math.floor(secs / 60)}m ${secs % 60}s`, (px1 + px2) / 2, y + 12);
@@ -2292,11 +2294,12 @@
             const rawPoints = [];
 
             // Calories: TCX stores a total per lap (no per-second data), so sum the laps. 0 = not recorded.
-            let lapCalories = 0;
+            let lapCalories = 0, lapDistance = 0;
             for (const n of allNodes) {
-                if (n.localName === 'Calories' && n.parentNode && n.parentNode.localName === 'Lap') {
+                if (n.parentNode && n.parentNode.localName === 'Lap' && (n.localName === 'Calories' || n.localName === 'DistanceMeters')) {
                     const v = parseFloat(n.textContent);
-                    if (Number.isFinite(v) && v > 0) lapCalories += v;
+                    if (!(Number.isFinite(v) && v > 0)) continue;
+                    if (n.localName === 'Calories') lapCalories += v; else lapDistance += v;
                 }
             }
 
@@ -2546,6 +2549,31 @@
                 }
             }
 
+            // GPS not found until well into the recording (watch started before it had a lock)
+            const firstFixIdx = points.findIndex(p => p.lat != null && p.lon != null);
+            if (firstFixIdx >= 3 && points[firstFixIdx].elapsedSec - points[0].elapsedSec > 15) {
+                const fp = points[firstFixIdx];
+                const gapSec = fp.elapsedSec - points[0].elapsedSec;
+                dropouts.unshift({
+                    index: 1,
+                    startElapsedSec: points[0].elapsedSec,
+                    endElapsedSec: fp.elapsedSec,
+                    durationSec: +gapSec.toFixed(1),
+                    distanceJumpMeters: 0,
+                    lat: fp.lat, lon: fp.lon, endLat: fp.lat, endLon: fp.lon,
+                    distKm: 0,
+                    reason: `No GPS until ${formatDuration(gapSec)} (${firstFixIdx} missing fixes)`
+                });
+                dropouts.forEach((d, k) => { d.index = k + 1; });
+                totalDropoutSec += gapSec;
+                if (gapSec > longestDropoutSec) longestDropoutSec = gapSec;
+            }
+            // Stretches without GPS (15 s+, not glitch jumps) and the distance the file still added during them
+            const distAtSec = sec => { let d = 0; for (const p of points) { if (p.elapsedSec > sec) break; d = p.distMeters; } return d; };
+            const noGpsSpans = dropouts
+                .filter(d => d.durationSec >= 15 && !/glitch/i.test(d.reason))
+                .map(d => ({ startSec: d.startElapsedSec, endSec: d.endElapsedSec, distMeters: Math.max(0, Math.round(distAtSec(d.endElapsedSec) - distAtSec(d.startElapsedSec))) }));
+
             const totalDurationSec = points.length > 1 ? (points[points.length - 1].elapsedSec - points[0].elapsedSec) : 0;
             const totalDistMeters = points.length > 0 ? points[points.length - 1].distMeters : 0;
             const gpsIntegrityPct = validGpsCount === 0 ? 0 : totalDurationSec > 0
@@ -2575,11 +2603,14 @@
                 syncMethod: 'gps',
                 points,
                 dropouts,
+                noGpsSpans,
                 stuckRuns,
                 stats: {
                     durationSec: totalDurationSec,
                     calories: lapCalories > 0 ? Math.round(lapCalories) : null,
                     distanceMeters: totalDistMeters,
+                    // No GPS but the file still has a total (e.g. a Fitbit's step-based distance): kept apart, never used as GPS distance
+                    estDistanceMeters: validGpsCount < 2 && lapDistance > 0 ? Math.round(lapDistance) : null,
                     avgHR,
                     maxHR,
                     minHR,
@@ -2965,6 +2996,15 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '3.9',
+                date: '22 Dec 2026',
+                changes: [
+                    'Devices with no GPS (like a Charge 6 without a phone) now show the distance they worked out from counting steps, clearly marked as not from GPS, on the device card, in the Distance section and in the Distance export.',
+                    'A device that only found GPS partway into the workout now counts that start as a GPS dropout, so its satellite lock and dropout log are correct.',
+                    'Stretches where a device had no GPS are shaded and dashed in the Distance charts, and its total says how much of the distance was recorded without GPS.'
+                ]
+            },
             {
                 version: '3.8',
                 date: '21 Dec 2026',
@@ -4191,7 +4231,7 @@
                         <div class="min-w-0 flex-1">
                             <div class="font-semibold text-[13px] sm:text-sm truncate ${trk.visible ? '' : 'opacity-60'}">${escapeHtml(trk.name)}</div>
                             ${chips ? `<div class="mt-1 flex flex-wrap gap-1">${chips}</div>` : ''}
-                            <div class="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">${formatDuration(trk.stats.durationSec)} · ${(trk.stats.distanceMeters / 1000).toFixed(2)} km · ${trk.stats.avgHR ? trk.stats.avgHR + ' bpm avg' : 'no HR'} · ${syncText}</div>
+                            <div class="mt-1 text-[11px] font-mono text-slate-500 dark:text-slate-400">${formatDuration(trk.stats.durationSec)} · ${estimatedDistance(trk) ? `${(estimatedDistance(trk) / 1000).toFixed(2)} km <span class="text-amber-600 dark:text-amber-400">(steps, no GPS)</span>` : `${(trk.stats.distanceMeters / 1000).toFixed(2)} km${noGpsSpans(trk).length ? ` <span class="text-amber-600 dark:text-amber-400">(${noGpsDistance(trk) > 0 ? `${(noGpsDistance(trk) / 1000).toFixed(2)} km` : 'part'} without GPS)</span>` : ''}`} · ${trk.stats.avgHR ? trk.stats.avgHR + ' bpm avg' : 'no HR'} · ${syncText}</div>
                             ${sanity && !isOpen ? `<div class="mt-1 text-[11px] text-amber-700 dark:text-amber-300">⚠ Sync looks off. Tap to check.</div>` : ''}
                             ${(() => {
                                 const k = !isHrRef && !isMismatch && refTrack ? earlyClockShift(refTrack, trk) : 0;
@@ -4470,6 +4510,20 @@
         }
 
         // A track "has GPS" when it recorded at least two GPS positions (heart-rate straps like the Polar H10 don't)
+        // Distance a device without GPS still reported (step-based estimate); null when it has GPS or none
+        function estimatedDistance(trk) {
+            return !trackHasGps(trk) && trk?.stats?.estDistanceMeters > 0 ? trk.stats.estDistanceMeters : null;
+        }
+        // Part of a GPS device's distance recorded while it had no GPS (late start / dropouts)
+        function noGpsSpans(trk) {
+            return trackHasGps(trk) && Array.isArray(trk.noGpsSpans) ? trk.noGpsSpans : [];
+        }
+        function noGpsDistance(trk) {
+            return noGpsSpans(trk).reduce((a, s) => a + s.distMeters, 0);
+        }
+        function noGpsSpanText(trk) {
+            return noGpsSpans(trk).map(s => `${formatDuration(s.startSec)}–${formatDuration(s.endSec)}`).join(', ');
+        }
         function trackHasGps(trk) {
             return !!trk && (trk.stats?.validGpsCount || 0) >= 2;
         }
@@ -5560,6 +5614,63 @@
             });
         }
 
+        // Devices without GPS that still reported a distance: listed under the charts, kept out of them
+        function renderDistanceEstimates(visibleTracks, ref) {
+            const box = document.getElementById('distEstimates');
+            if (!box) return;
+            const est = visibleTracks.filter(t => estimatedDistance(t));
+            const part = visibleTracks.filter(t => noGpsSpans(t).length && t.stats.distanceMeters > 0);
+            box.classList.toggle('hidden', (!est.length && !part.length) || !ref);
+            if ((!est.length && !part.length) || !ref) { box.innerHTML = ''; return; }
+            box.innerHTML = `
+                <div class="flex items-center gap-1.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                    <i data-lucide="footprints" class="w-3.5 h-3.5"></i> Distance not from GPS
+                </div>
+                ${part.map(t => {
+                    const d = noGpsDistance(t);
+                    return `<div class="text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="shrink-0 w-2.5 h-2.5 rounded-full" style="background:${t.color}"></span>
+                            <span class="min-w-0 truncate font-semibold">${escapeHtml(t.name)}</span>
+                        </div>
+                        <div class="pl-[18px] mt-0.5 font-mono">
+                            <span class="font-bold">${d > 0 ? `${(d / 1000).toFixed(2)} km` : 'No distance'}</span>
+                            <span class="text-slate-500 dark:text-slate-400">${d > 0 ? `of ${(t.stats.distanceMeters / 1000).toFixed(2)} km ` : ''}without GPS · ${noGpsSpanText(t)}</span>
+                        </div>
+                    </div>`;
+                }).join('')}
+                ${est.map(t => {
+                    const d = estimatedDistance(t), dm = d - ref.stats.distanceMeters;
+                    return `<div class="text-xs">
+                        <div class="flex items-center gap-2">
+                            <span class="shrink-0 w-2.5 h-2.5 rounded-full" style="background:${t.color}"></span>
+                            <span class="min-w-0 truncate font-semibold">${escapeHtml(t.name)}</span>
+                        </div>
+                        <div class="pl-[18px] mt-0.5 flex flex-wrap items-baseline gap-x-2 font-mono">
+                            <span class="font-bold">${(d / 1000).toFixed(2)} km</span>
+                            <span class="text-slate-500 dark:text-slate-400">all from steps, no GPS · ${dm >= 0 ? '+' : '−'}${Math.abs(Math.round(dm))} m (${dm >= 0 ? '+' : '−'}${Math.abs(dm / ref.stats.distanceMeters * 100).toFixed(1)}%) vs ★ ref</span>
+                        </div>
+                    </div>`;
+                }).join('')}
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">${[
+                    part.length ? 'While a device had no GPS, its watch kept adding distance its own way, usually by counting steps. Those stretches are shaded and dashed in the charts above.' : '',
+                    est.length ? `${est.length > 1 ? 'Devices' : 'A device'} with no GPS at all ${est.length > 1 ? 'are' : 'is'} left out of the charts, as there's no distance over time to compare.` : ''
+                ].filter(Boolean).join(' ')}</p>`;
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // Shaded "No GPS" bands and a dashed line where a device's distance wasn't from GPS
+        function noGpsChartStyle(trk, xOfSec) {
+            const spans = noGpsSpans(trk);
+            if (!spans.length) return {};
+            const bands = spans.map(s => ({ x1: xOfSec(s.startSec), x2: xOfSec(s.endSec), sec: s.endSec - s.startSec }));
+            const inBand = x => bands.some(b => x >= b.x1 && x <= b.x2);
+            return {
+                gapBands: bands, gapLabel: 'No GPS',
+                segment: { borderDash: c => inBand(c.p0.parsed.x) && inBand(c.p1.parsed.x) ? [5, 4] : undefined }
+            };
+        }
+
         function renderDistanceCharts(visibleTracks, { gridColor, textColor, clockBase }) {
             if (state.distChart) { state.distChart.destroy(); state.distChart = null; }
             if (state.distGapChart) { state.distGapChart.destroy(); state.distGapChart = null; }
@@ -5572,6 +5683,7 @@
             chartsEl.classList.toggle('hidden', distTracks.length === 0);
             if (distTracks.length === 0) {
                 setText('distRefTotal', '—'); setText('distFinishDiff', '—'); setText('distMaxGap', '—');
+                renderDistanceEstimates([], null);
                 return;
             }
 
@@ -5591,7 +5703,8 @@
                 backgroundColor: trk.color + '18',
                 borderWidth: 2,
                 pointRadius: 0,
-                tension: 0.2
+                tension: 0.2,
+                ...noGpsChartStyle(trk, sec => xOf(trk, sec))
             }));
 
             const ref = distanceReferenceTrack(distTracks);
@@ -5605,6 +5718,7 @@
             state.distChart = new Chart(document.getElementById('distanceChartCanvas').getContext('2d'), {
                 type: 'line',
                 data: { datasets: distDatasets },
+                plugins: [hrGapShadingPlugin],
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
@@ -5634,9 +5748,11 @@
                         backgroundColor: trk.color + '22',
                         fill: others.length === 1 ? 'origin' : false,
                         borderWidth: 1.5,
-                        pointRadius: 0
+                        pointRadius: 0,
+                        ...noGpsChartStyle(trk, sec => xOf(trk, sec))
                     }))
                 },
+                plugins: [hrGapShadingPlugin],
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
@@ -5653,6 +5769,7 @@
                 }
             });
 
+            renderDistanceEstimates(visibleTracks, ref);
             // Footer figures
             setText('distRefTotal', `${(ref.stats.distanceMeters / 1000).toFixed(2)} km`);
             const fmtM = m => `${m >= 0 ? '+' : '−'}${Math.abs(Math.round(m))} m`;
@@ -6180,7 +6297,7 @@
                 ctx.font = '600 14px JetBrains Mono, monospace';
                 const statsLine2 = fitTextWithEllipsis(
                     ctx,
-                    `${sectionStats.get(trk.id).pointCount.toLocaleString()} pts • ${formatDuration(sectionStats.get(trk.id).durationSec)} • ${(sectionStats.get(trk.id).distanceMeters / 1000).toFixed(2)} km${syncText}`,
+                    `${sectionStats.get(trk.id).pointCount.toLocaleString()} pts • ${formatDuration(sectionStats.get(trk.id).durationSec)} • ${estimatedDistance(trk) && !exportRange ? `${(estimatedDistance(trk) / 1000).toFixed(2)} km (steps)` : `${(sectionStats.get(trk.id).distanceMeters / 1000).toFixed(2)} km`}${syncText}`,
                     trackCardW - 52
                 );
                 ctx.fillText(statsLine2, cx + 38, cardTop + 98);
@@ -6905,7 +7022,10 @@
             if (!distTracks.length) return;
             const ref = distanceReferenceTrack(distTracks);
             const others = distTracks.filter(t => t.id !== ref.id);
-            const rows = [ref, ...others.slice().sort((a, b) => b.stats.distanceMeters - a.stats.distanceMeters)];
+            // Devices with no GPS but a step-based total go last, clearly marked as estimates
+            const estTracks = (visible.length ? visible : state.tracks).filter(t => estimatedDistance(t));
+            const rows = [ref, ...others.slice().sort((a, b) => b.stats.distanceMeters - a.stats.distanceMeters), ...estTracks];
+            const distOf = t => estimatedDistance(t) || t.stats.distanceMeters;
             const gaps = distanceGapSeries(ref, others);
             const isDark = (document.getElementById('distExportThemeSelect')?.value || 'dark') === 'dark';
             const customTitle = (document.getElementById('distExportTitleInput')?.value || '').trim();
@@ -6914,10 +7034,11 @@
             const totTop = 190, totPadTop = 100;
             const totH = totPadTop + rows.length * (rowH + rowGap) - rowGap + 36;
             const hasGap = others.length > 0;
+            const hasBars = rows.length > 1;
             const gapTop = totTop + totH + 28, gapH = hasGap ? 560 : 0;
             const kpiTop = gapTop + gapH + (hasGap ? 28 : 0), kpiH = 150;
             const noteY = kpiTop + kpiH + 52;
-            const H = noteY + 90;
+            const H = noteY + 90 + (state.tracks.some(t => estimatedDistance(t)) ? 28 : 0) + (state.tracks.some(t => noGpsSpans(t).length) ? 28 : 0);
             const scale = getExportScale('distExportResolutionSelect', W, H);
             canvas.width = Math.round(W * scale); canvas.height = Math.round(H * scale);
             const ctx = canvas.getContext('2d');
@@ -6935,7 +7056,7 @@
             const km = m => (m / 1000).toFixed(2);
             const fmtM = m => `${m >= 0 ? '+' : '−'}${Math.abs(Math.round(m))} m`;
             const pace = trk => {
-                const k = trk.stats.distanceMeters / 1000;
+                const k = distOf(trk) / 1000;
                 if (!(k > 0) || !(trk.stats.durationSec > 0)) return '';
                 const sPerKm = Math.round(trk.stats.durationSec / k);
                 return `${Math.floor(sPerKm / 60)}:${String(sPerKm % 60).padStart(2, '0')} /km`;
@@ -6952,7 +7073,7 @@
             const headerMaxW = W - headerTextX - 60 - (badgeW ? badgeW + 40 : 0);
             drawExportTitle(ctx, customTitle, headerTextX, 74, headerMaxW, isDark, textMain);
             drawExportSubheader(ctx, APP_URL_LABEL,
-                `Devices: ${distTracks.length}  •  Whole workout  •  Reference: ★ ${ref.name}`,
+                `Devices: ${distTracks.length + estTracks.length}${estTracks.length ? ` (${estTracks.length} without GPS)` : ''}  •  Whole workout  •  Reference: ★ ${ref.name}`,
                 headerTextX, 110, headerMaxW, textMain, textSub, isDark);
             drawExportWebsiteFooter(ctx, W, H, isDark, textSub);
 
@@ -6969,7 +7090,7 @@
             const diffX = totX + 400;                    // "+43 m (+0.8%)"
             const barX0 = diffX + 330, barX1 = cardX + cardW - 40;   // diverging bar around the reference
             const barMid = (barX0 + barX1) / 2;
-            const maxAbs = Math.max(1, ...others.map(t => Math.abs(t.stats.distanceMeters - ref.stats.distanceMeters)));
+            const maxAbs = Math.max(1, ...rows.map(t => Math.abs(distOf(t) - ref.stats.distanceMeters)));
             const niceSteps = [10, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
             const barMax = niceSteps.find(v => v >= maxAbs) || Math.ceil(maxAbs / 1000) * 1000;
             const rowsTop = totTop + totPadTop;
@@ -6978,7 +7099,7 @@
                 drawRoundedRect(ctx, nameX, rowsTop + i * (rowH + rowGap), cardW - 64, rowH, 14);
                 ctx.fillStyle = isDark ? 'rgba(30, 41, 59, 0.55)' : '#f1f5f9'; ctx.fill();
             });
-            if (hasGap) {
+            if (hasBars) {
                 ctx.font = '500 14px JetBrains Mono, monospace'; ctx.textAlign = 'center';
                 [-barMax, 0, barMax].forEach(v => {
                     const x = barMid + (v / barMax) * (barX1 - barMid);
@@ -6990,25 +7111,30 @@
             }
             rows.forEach((t, i) => {
                 const y = rowsTop + i * (rowH + rowGap), cy = y + rowH / 2;
-                const isRef = t.id === ref.id;
+                const isRef = t.id === ref.id, isEst = !!estimatedDistance(t), dist = distOf(t);
                 drawRoundedRect(ctx, nameX + 14, y + 18, 10, rowH - 36, 5); ctx.fillStyle = t.color; ctx.fill();
-                const tagsW = drawDeviceTags(ctx, t, nameX + nameW - 10, cy - 6, textSub, 'gps');
+                const partD = noGpsSpans(t).length ? noGpsDistance(t) : null;
+                const tagsW = isEst ? drawTagPill(ctx, 'NO GPS · STEPS', nameX + nameW - 10, cy - 6, '#d97706')
+                    : partD != null ? drawTagPill(ctx, 'PART NO GPS', nameX + nameW - 10, cy - 6, '#d97706')
+                    : drawDeviceTags(ctx, t, nameX + nameW - 10, cy - 6, textSub, 'gps');
                 ctx.textAlign = 'left'; ctx.fillStyle = textMain; ctx.font = 'bold 24px Inter, system-ui, sans-serif';
                 ctx.fillText(fitTextWithEllipsis(ctx, (isRef ? '★ ' : '') + t.name, nameW - 60 - tagsW), nameX + 40, cy - 4);
                 ctx.fillStyle = textSub; ctx.font = '500 16px JetBrains Mono, monospace';
-                ctx.fillText([`Recorded ${formatDuration(t.stats.durationSec)}`, pace(t) && `avg pace ${pace(t)}`].filter(Boolean).join('  ·  '), nameX + 40, cy + 26);
+                ctx.fillText(fitTextWithEllipsis(ctx, isEst ? 'Step-based estimate, not from GPS'
+                    : partD != null ? `${partD > 0 ? km(partD) + ' km' : 'Part'} without GPS (${noGpsSpanText(t)})`
+                    : [`Recorded ${formatDuration(t.stats.durationSec)}`, pace(t) && `avg pace ${pace(t)}`].filter(Boolean).join('  ·  '), nameW - 50), nameX + 40, cy + 26);
                 // total
-                ctx.fillStyle = textMain; ctx.font = 'bold 46px JetBrains Mono, monospace';
-                ctx.fillText(km(t.stats.distanceMeters), totX, cy + 16);
-                const nW = ctx.measureText(km(t.stats.distanceMeters)).width;
+                ctx.fillStyle = isEst ? textSub : textMain; ctx.font = 'bold 46px JetBrains Mono, monospace';
+                ctx.fillText(km(dist), totX, cy + 16);
+                const nW = ctx.measureText(km(dist)).width;
                 ctx.fillStyle = textSub; ctx.font = '600 22px JetBrains Mono, monospace';
-                ctx.fillText('km', totX + nW + 10, cy + 16);
+                ctx.fillText(isEst ? 'km est.' : 'km', totX + nW + 10, cy + 16);
                 // difference vs reference
                 if (isRef) {
                     ctx.fillStyle = textSub; ctx.font = 'bold 18px Inter, sans-serif';
                     ctx.fillText('REFERENCE', diffX, cy + 8);
                 } else {
-                    const dm = t.stats.distanceMeters - ref.stats.distanceMeters;
+                    const dm = dist - ref.stats.distanceMeters;
                     ctx.fillStyle = t.color; ctx.font = 'bold 28px JetBrains Mono, monospace';
                     ctx.fillText(fmtM(dm), diffX, cy + 2);
                     ctx.fillStyle = textSub; ctx.font = '500 16px JetBrains Mono, monospace';
@@ -7016,7 +7142,10 @@
                     const bx = barMid + Math.max(-1, Math.min(1, dm / barMax)) * (barX1 - barMid);
                     const left = Math.min(barMid, bx), w = Math.max(4, Math.abs(bx - barMid));
                     drawRoundedRect(ctx, left, cy - 16, w, 32, 8);
-                    ctx.globalAlpha = 0.85; ctx.fillStyle = t.color; ctx.fill(); ctx.globalAlpha = 1;
+                    if (isEst) { // outline only: an estimate, not a measured GPS distance
+                        ctx.setLineDash([8, 6]); ctx.lineWidth = 3; ctx.strokeStyle = t.color; ctx.stroke(); ctx.setLineDash([]);
+                        ctx.globalAlpha = 0.15; ctx.fillStyle = t.color; ctx.fill(); ctx.globalAlpha = 1;
+                    } else { ctx.globalAlpha = 0.85; ctx.fillStyle = t.color; ctx.fill(); ctx.globalAlpha = 1; }
                 }
             });
 
@@ -7053,6 +7182,15 @@
                     ctx.beginPath(); ctx.moveTo(X(sec), py0); ctx.lineTo(X(sec), py1); ctx.stroke();
                     ctx.fillStyle = textSub; ctx.fillText(formatDuration(sec + (ref.timeOffsetSec || 0)), X(sec), py1 + 30);
                 }
+                // No-GPS stretches: shaded band with a label
+                gaps.forEach(({ trk }) => noGpsSpans(trk).forEach(sp => {
+                    const toRef = sec => sec + (trk.timeOffsetSec || 0) - (ref.timeOffsetSec || 0);
+                    const x1 = Math.max(px0, X(toRef(sp.startSec))), x2 = Math.min(px1, X(toRef(sp.endSec)));
+                    if (x2 <= x1) return;
+                    ctx.globalAlpha = 0.14; ctx.fillStyle = trk.color; ctx.fillRect(x1, py0, x2 - x1, py1 - py0);
+                    ctx.globalAlpha = 0.8; ctx.fillRect(x1, py0, x2 - x1, 4); ctx.globalAlpha = 1;
+                    if (x2 - x1 > 70) { ctx.fillStyle = trk.color; ctx.font = '700 15px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('No GPS', (x1 + x2) / 2, py0 + 26); }
+                }));
                 gaps.forEach(({ trk, data }) => {
                     if (!data.length) return;
                     if (gaps.length === 1) {
@@ -7061,9 +7199,16 @@
                         ctx.lineTo(X(data[data.length - 1].sec), Y(0)); ctx.closePath();
                         ctx.globalAlpha = 0.16; ctx.fillStyle = trk.color; ctx.fill(); ctx.globalAlpha = 1;
                     }
-                    ctx.beginPath();
-                    data.forEach((d, i) => i ? ctx.lineTo(X(d.sec), Y(d.y)) : ctx.moveTo(X(d.sec), Y(d.y)));
-                    ctx.strokeStyle = trk.color; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.stroke();
+                    // solid where the device had GPS, dashed where it didn't
+                    const spans = noGpsSpans(trk).map(sp => [sp.startSec + (trk.timeOffsetSec || 0) - (ref.timeOffsetSec || 0), sp.endSec + (trk.timeOffsetSec || 0) - (ref.timeOffsetSec || 0)]);
+                    const noGps = sec => spans.some(([a, z]) => sec >= a && sec <= z);
+                    ctx.strokeStyle = trk.color; ctx.lineWidth = 3; ctx.lineJoin = 'round';
+                    for (let i = 1; i < data.length; i++) {
+                        const dash = noGps(data[i - 1].sec) && noGps(data[i].sec);
+                        ctx.setLineDash(dash ? [10, 8] : []);
+                        ctx.beginPath(); ctx.moveTo(X(data[i - 1].sec), Y(data[i - 1].y)); ctx.lineTo(X(data[i].sec), Y(data[i].y)); ctx.stroke();
+                    }
+                    ctx.setLineDash([]);
                 });
                 // legend (only needed with 2+ compared devices)
                 if (gaps.length > 1) {
@@ -7102,6 +7247,9 @@
 
             ctx.textAlign = 'left'; ctx.fillStyle = textSub; ctx.font = '500 16px Inter, sans-serif';
             ctx.fillText('Totals are each file\'s own final distance. Average pace uses how long each device recorded, as devices are rarely started and stopped at exactly the same moment.', cardX, noteY);
+            const partTracks = rows.filter(t => noGpsSpans(t).length);
+            if (partTracks.length) ctx.fillText('PART NO GPS: while the device had no GPS, it kept adding distance its own way (usually counting steps). Those stretches are shaded and dashed.', cardX, noteY + 28 * (estTracks.length ? 2 : 1));
+            if (estTracks.length) ctx.fillText('Devices marked NO GPS · STEPS recorded no GPS: their total is the device\'s own estimate from counting steps, so it is not in the gap chart or the figures below the totals.', cardX, noteY + 28);
         }
 
         function downloadExportedDistPNG() {
