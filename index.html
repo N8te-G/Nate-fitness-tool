@@ -2921,6 +2921,18 @@
             const brand = NAME_BRANDS.find(b => low.startsWith(b) && low.length > b.length);
             return brand ? cap(brand) + ' ' + part(low.slice(brand.length)) : part(low);
         }
+        // An activity word, or several run together with no gap: "indoorwalk", "treadmillrun", "morningeasyrun"
+        function isActivityNameToken(tok) {
+            const t = tok.toLowerCase();
+            if (NAME_ACTIVITY_WORDS.has(t)) return true;
+            if (!/^[a-z]+$/.test(t)) return false;
+            const ok = [true];
+            for (let i = 1; i <= t.length; i++) {
+                ok[i] = false;
+                for (let j = Math.max(0, i - 10); j < i && !ok[i]; j++) if (ok[j] && NAME_ACTIVITY_WORDS.has(t.slice(j, i))) ok[i] = true;
+            }
+            return ok[t.length];
+        }
         function shortDeviceName(baseLabel, creatorName) {
             const cleaned = String(baseLabel)
                 .replace(/\s*[(\[]\d{1,3}[)\]]\s*$/, '')               // "(1)" / "(01)" added to a second download
@@ -2929,12 +2941,15 @@
                 .replace(/\d{1,2}[-_.]\d{1,2}[-_.]\d{2,4}/g, ' ')        // 10-12-2026
                 .replace(/\b\d{1,2}[:h]\d{2}\b/g, ' ');                   // 07:45
             const kept = cleaned.split(/[_\s.\-]+/).filter(Boolean).filter(t =>
-                !/^\d{6,}$/.test(t) && !/^(19|20)\d{2}$/.test(t) && !NAME_ACTIVITY_WORDS.has(t.toLowerCase()));
+                !/^\d{6,}$/.test(t) && !/^(19|20)\d{2}$/.test(t) && !isActivityNameToken(t));
             const fileLabel = kept.map(prettyNameToken).join(' ').trim();
             const creator = creatorName && !NAME_APP_CREATORS.test(creatorName.trim()) ? creatorName.trim() : '';
             if (creator) {
                 const a = normName(fileLabel), b = normName(creator);
                 if (!a || a === b || b.includes(a)) return creator;
+                // the file name is the creator plus its brand: "Fitbitcharge6" made by "Charge 6" -> "Fitbit Charge 6"
+                const brand = fileLabel.split(' ')[0];
+                if (b && a === normName(brand) + b) return `${brand} ${creator}`;
                 return `${fileLabel} (${creator})`;
             }
             return fileLabel || baseLabel;
@@ -3056,6 +3071,14 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '3.11',
+                date: '22 Dec 2026',
+                changes: [
+                    'Shorter device names now also drop activity words written as one, e.g. "Pixelwatch4_indoorwalk" is now "Google Pixel Watch 4" rather than "Pixel Watch4 Indoorwalk (Google Pixel Watch 4)".',
+                    'A file named after the brand and model now reads naturally, e.g. "Fitbit Charge 6" rather than "Fitbit Charge6 (Charge 6)".'
+                ]
+            },
             {
                 version: '3.10',
                 date: '22 Dec 2026',
