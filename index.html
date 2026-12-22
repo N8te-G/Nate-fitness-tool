@@ -1710,7 +1710,7 @@
                         ctx.fillStyle = color + 'cc';
                         ctx.fillRect(px1, area.top, px2 - px1, 3);
                         const w = px2 - px1;
-                        if (w >= 34) {
+                        if (w >= 34 && !ds.gapNoLabel) {
                             const y = area.top + 15 + labelRow * 26;
                             ctx.font = '600 10px Inter, system-ui, sans-serif';
                             ctx.textAlign = 'center';
@@ -3002,7 +3002,8 @@
                 changes: [
                     'Devices with no GPS (like a Charge 6 without a phone) now show the distance they worked out from counting steps, clearly marked as not from GPS, on the device card, in the Distance section and in the Distance export.',
                     'A device that only found GPS partway into the workout now counts that start as a GPS dropout, so its satellite lock and dropout log are correct.',
-                    'Stretches where a device had no GPS are shaded and dashed in the Distance charts, and its total says how much of the distance was recorded without GPS.'
+                    'Stretches where a device had no GPS are shaded and dashed in the Distance charts, and its total says how much of the distance was recorded without GPS.',
+                    'GPS export: the drift chart now leaves a gap where a device had no GPS, instead of drawing a straight line across it.'
                 ]
             },
             {
@@ -5749,7 +5750,8 @@
                         fill: others.length === 1 ? 'origin' : false,
                         borderWidth: 1.5,
                         pointRadius: 0,
-                        ...noGpsChartStyle(trk, sec => xOf(trk, sec))
+                        ...noGpsChartStyle(trk, sec => xOf(trk, sec)),
+                        gapNoLabel: true // too short for a label without hitting the line; the chart above has it
                     }))
                 },
                 plugins: [hrGapShadingPlugin],
@@ -8499,30 +8501,28 @@
                     ctx.clip();
 
                     driftCurves.forEach(dc => {
-                        if (driftCurves.length === 1) {
-                            ctx.beginPath();
-                            dc.series.forEach((pt, idx) => {
-                                const px = mapX(pt.t);
-                                const py = mapY(pt.offsetMeters);
-                                if (idx === 0) ctx.moveTo(px, pB);
-                                ctx.lineTo(px, py);
-                            });
-                            ctx.lineTo(mapX(dc.series[dc.series.length - 1].t), pB);
-                            ctx.closePath();
-                            ctx.fillStyle = 'rgba(14, 165, 233, 0.20)';
-                            ctx.fill();
-                        }
-
-                        ctx.beginPath();
+                        // Split the curve where the device had no GPS (no drift measured), so it isn't joined across the gap
+                        const runs = [];
                         dc.series.forEach((pt, idx) => {
-                            const px = mapX(pt.t);
-                            const py = mapY(pt.offsetMeters);
-                            if (idx === 0) ctx.moveTo(px, py);
-                            else ctx.lineTo(px, py);
+                            if (idx === 0 || pt.t - dc.series[idx - 1].t > 10) runs.push([]);
+                            runs[runs.length - 1].push(pt);
                         });
-                        ctx.strokeStyle = dc.color;
-                        ctx.lineWidth = 2.6;
-                        ctx.stroke();
+                        runs.forEach(run => {
+                            if (driftCurves.length === 1) {
+                                ctx.beginPath();
+                                ctx.moveTo(mapX(run[0].t), pB);
+                                run.forEach(pt => ctx.lineTo(mapX(pt.t), mapY(pt.offsetMeters)));
+                                ctx.lineTo(mapX(run[run.length - 1].t), pB);
+                                ctx.closePath();
+                                ctx.fillStyle = 'rgba(14, 165, 233, 0.20)';
+                                ctx.fill();
+                            }
+                            ctx.beginPath();
+                            run.forEach((pt, idx) => idx ? ctx.lineTo(mapX(pt.t), mapY(pt.offsetMeters)) : ctx.moveTo(mapX(pt.t), mapY(pt.offsetMeters)));
+                            ctx.strokeStyle = dc.color;
+                            ctx.lineWidth = 2.6;
+                            ctx.stroke();
+                        });
                     });
 
                     // Also mark the #1-#4 Hotspot peaks directly on the drift curve
