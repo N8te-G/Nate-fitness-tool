@@ -1075,12 +1075,12 @@
                 <div>
                     <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Score bands</h4>
                     <div class="grid grid-cols-4 gap-1.5 text-center text-xs">
-                        <div class="rounded-lg py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><div class="font-bold">Excellent</div><div class="font-mono">90+</div></div>
-                        <div class="rounded-lg py-1.5 bg-teal-500/10 text-teal-600 dark:text-teal-400"><div class="font-bold">Good</div><div class="font-mono">80–89</div></div>
-                        <div class="rounded-lg py-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400"><div class="font-bold">Fair</div><div class="font-mono">70–79</div></div>
-                        <div class="rounded-lg py-1.5 bg-rose-500/10 text-rose-600 dark:text-rose-400"><div class="font-bold">Poor</div><div class="font-mono">&lt; 70</div></div>
+                        <div class="rounded-lg py-1.5 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"><div class="font-bold">Excellent</div><div class="font-mono">93+</div></div>
+                        <div class="rounded-lg py-1.5 bg-teal-500/10 text-teal-600 dark:text-teal-400"><div class="font-bold">Good</div><div class="font-mono">85–92</div></div>
+                        <div class="rounded-lg py-1.5 bg-amber-500/10 text-amber-600 dark:text-amber-400"><div class="font-bold">Fair</div><div class="font-mono">75–84</div></div>
+                        <div class="rounded-lg py-1.5 bg-rose-500/10 text-rose-600 dark:text-rose-400"><div class="font-bold">Poor</div><div class="font-mono">&lt; 75</div></div>
                     </div>
-                    <p class="mt-2 text-[13px]">As a rough guide, Excellent usually means an average error under about 3 bpm, and Good about 3–6 bpm.</p>
+                    <p class="mt-2 text-[13px]">As a rough guide, Excellent usually means an average error under about 2 bpm, Good about 2–4 bpm and Fair about 4–6 bpm, the same as the table below.</p>
                 </div>
                 <div>
                     <h4 class="font-semibold text-slate-900 dark:text-white mb-1">What's a good average error?</h4>
@@ -3072,6 +3072,13 @@
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
             {
+                version: '3.12',
+                date: '23 Dec 2026',
+                changes: [
+                    'Stricter heart-rate verdicts: Excellent is now 93+, Good 85–92, Fair 75–84 and Poor below 75. They now match the "What\'s a good average error?" guide, so Excellent means about 2 bpm off on average or better. Scores themselves are unchanged, and GPS verdicts keep their bands.'
+                ]
+            },
+            {
                 version: '3.11',
                 date: '22 Dec 2026',
                 changes: [
@@ -3927,18 +3934,21 @@
             ctx.fillText(fitTextWithEllipsis(ctx, details, maxW - used), x + used, y);
         }
 
-        // Heart-rate verdict bands from the overall match score (roughly: 90%+ = within ~3 bpm, 80% = ~3-6 bpm,
-        // 70% = ~6-10 bpm, below = over ~10 bpm off). One place, used by the page and both export layouts.
-        function hrBand(score) {
-            if (score >= 90) return { label: 'Excellent agreement', short: 'Excellent', cls: 'text-emerald-500', color: '#10b981' };
-            if (score >= 80) return { label: 'Good agreement', short: 'Good', cls: 'text-teal-500', color: '#14b8a6' };
-            if (score >= 70) return { label: 'Fair agreement', short: 'Fair', cls: 'text-amber-500', color: '#f59e0b' };
+        // Verdict bands from the overall match score. Heart rate (roughly: 93+ = within ~2 bpm on average, 85 = ~2-4 bpm,
+        // 75 = ~4-6 bpm, below = more): matches the "What's a good average error?" table. GPS keeps 90 / 80 / 70.
+        // One place, used by the page and both export layouts.
+        const SCORE_BANDS = { hr: [93, 85, 75], gps: [90, 80, 70] };
+        function hrBand(score, kind = 'hr') {
+            const [exc, good, fair] = SCORE_BANDS[kind] || SCORE_BANDS.hr;
+            if (score >= exc) return { label: 'Excellent agreement', short: 'Excellent', cls: 'text-emerald-500', color: '#10b981' };
+            if (score >= good) return { label: 'Good agreement', short: 'Good', cls: 'text-teal-500', color: '#14b8a6' };
+            if (score >= fair) return { label: 'Fair agreement', short: 'Fair', cls: 'text-amber-500', color: '#f59e0b' };
             return { label: 'Poor agreement', short: 'Poor', cls: 'text-rose-500', color: '#f43f5e' };
         }
         // Reference vs All: one row per device with its own score and verdict (no averaging across devices)
-        function perDeviceVerdictRows(list, scoreOf, hasDropouts, dropWord) {
+        function perDeviceVerdictRows(list, scoreOf, hasDropouts, dropWord, kind = 'hr') {
             return list.slice().sort((a, b) => scoreOf(b) - scoreOf(a)).map(c => {
-                const sc = scoreOf(c), band = hrBand(sc);
+                const sc = scoreOf(c), band = hrBand(sc, kind);
                 return `<div class="min-w-0 py-0.5">
                     <div class="flex items-center gap-1.5 min-w-0">
                         <span class="w-2 h-2 rounded-full shrink-0" style="background:${c.challenger.color}"></span>
@@ -3957,7 +3967,7 @@
             return !!sim && sim.gpsCoveragePct != null && sim.gpsCoveragePct < 95;
         }
         function gpsVerdict(sim) {
-            return hrBand(sim.gpsMatchScore).label + (gpsHasDropouts(sim) ? ', but GPS dropouts' : '');
+            return hrBand(sim.gpsMatchScore, 'gps').label + (gpsHasDropouts(sim) ? ', but GPS dropouts' : '');
         }
         function gpsDropoutPointsLost(sim) {
             return sim && sim.gpsAccuracyScore != null ? +Math.max(0, sim.gpsAccuracyScore - sim.gpsMatchScore).toFixed(1) : 0;
@@ -4766,7 +4776,7 @@
                     : !rows.length ? empty(`Load a second device with GPS to compare against ${escapeHtml(ref.name)}.`)
                     : rows.map(({ challenger: c, sim }) => {
                         const lag = gpsLagText(sim, ref.name, c.name, true);
-                        return scoreRowHtml('gps:' + c.id, c, sim.gpsMatchScore, hrBand(sim.gpsMatchScore),
+                        return scoreRowHtml('gps:' + c.id, c, sim.gpsMatchScore, hrBand(sim.gpsMatchScore, 'gps'),
                             [['gap', `${sim.meanGpsOffset} m`], ['≤10 m', `${sim.gpsWithin10mPct}%`], ['dist', `${fmtDiff(sim.distDiffMeters)} m`], ['drops', c.stats.dropoutCount]],
                             [
                                 ['Score', gpsScorePartsText(sim)],
@@ -4948,7 +4958,7 @@
 
                     elGpsMatch.textContent = '';
                     elGpsMatch.className = 'hidden';
-                    elGpsWithin5.innerHTML = `<div class="mt-1 space-y-0.5 text-left text-[11px] font-sans">${perDeviceVerdictRows(validGpsComps, c => c.sim.gpsMatchScore, gpsHasDropouts, 'dropouts')}</div>`;
+                    elGpsWithin5.innerHTML = `<div class="mt-1 space-y-0.5 text-left text-[11px] font-sans">${perDeviceVerdictRows(validGpsComps, c => c.sim.gpsMatchScore, gpsHasDropouts, 'dropouts', 'gps')}</div>`;
                     elGpsMean.textContent = `±${avgGpsMean} m`;
                     elGpsMax.textContent = `Worst drift: ${worstGpsMax} m`;
                     elGpsDistCmp.textContent = `Ref: ${(gpsTrkA.stats.distanceMeters / 1000).toFixed(2)} km`;
@@ -4963,8 +4973,8 @@
 
                 const sortedGps = [...validGpsComps].sort((a, b) => (b.sim.gpsMatchScore || 0) - (a.sim.gpsMatchScore || 0));
                 gpsRefBody.innerHTML = sortedGps.map(({ challenger, sim }) => {
-                    const gCls = hrBand(sim.gpsMatchScore).cls;
-                    const gVerdict = hrBand(sim.gpsMatchScore).short + (gpsHasDropouts(sim) ? ' · GPS dropouts' : '');
+                    const gCls = hrBand(sim.gpsMatchScore, 'gps').cls;
+                    const gVerdict = hrBand(sim.gpsMatchScore, 'gps').short + (gpsHasDropouts(sim) ? ' · GPS dropouts' : '');
                     const dSign = sim.distDiffMeters > 0 ? '+' : '';
                     return `
                         <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
@@ -5044,9 +5054,9 @@
 
             if (elGpsMatch && gpsSim && gpsTrkA && gpsTrkB) {
                 elGpsMatch.textContent = gpsSim.gpsMatchScore != null ? `${gpsSim.gpsMatchScore}%` : '—';
-                elGpsMatch.className = `text-sm font-bold font-mono mt-0.5 ${gpsSim.gpsMatchScore != null ? hrBand(gpsSim.gpsMatchScore).cls : 'text-slate-400'}`;
+                elGpsMatch.className = `text-sm font-bold font-mono mt-0.5 ${gpsSim.gpsMatchScore != null ? hrBand(gpsSim.gpsMatchScore, 'gps').cls : 'text-slate-400'}`;
                 elGpsWithin5.textContent = gpsSim.gpsMatchScore != null
-                    ? `${hrBand(gpsSim.gpsMatchScore).label} · ${gpsDropoutPointsLost(gpsSim) > 0 ? `dropouts −${gpsDropoutPointsLost(gpsSim)} pts` : 'no dropouts'}`
+                    ? `${hrBand(gpsSim.gpsMatchScore, 'gps').label} · ${gpsDropoutPointsLost(gpsSim) > 0 ? `dropouts −${gpsDropoutPointsLost(gpsSim)} pts` : 'no dropouts'}`
                     : 'Within 5m: —';
                 elGpsMean.textContent = gpsSim.meanGpsOffset != null ? `±${gpsSim.meanGpsOffset} m` : '—';
                 elGpsMax.textContent = gpsSim.maxGpsOffset != null ? `Max drift: ${gpsSim.maxGpsOffset} m` : 'Max drift: —';
@@ -8887,8 +8897,8 @@
                     ctx.font = 'bold 15px Inter, system-ui, sans-serif';
                     ctx.fillText(fitTextWithEllipsis(ctx, challenger.name, cols[0].w - 36), 120, textY);
 
-                    const gColor = hrBand(gSim.gpsMatchScore).color;
-                    const gVerdict = hrBand(gSim.gpsMatchScore).short.toUpperCase() + (gpsHasDropouts(gSim) ? ' · GPS DROPOUTS' : '');
+                    const gColor = hrBand(gSim.gpsMatchScore, 'gps').color;
+                    const gVerdict = hrBand(gSim.gpsMatchScore, 'gps').short.toUpperCase() + (gpsHasDropouts(gSim) ? ' · GPS DROPOUTS' : '');
                     ctx.fillStyle = gColor;
                     ctx.font = 'bold 16px JetBrains Mono, monospace';
                     ctx.fillText(`${gSim.gpsMatchScore}%`, cols[1].x, textY);
@@ -8925,7 +8935,7 @@
                 const fullVerdictLabel = gpsHasDropouts(sim)
                     ? `VERDICT: ${verdict} (${sim.gpsCoveragePct}% COVERAGE)`
                     : `VERDICT: ${verdict} (${sim.gpsCount.toLocaleString()} SYNCED FIXES)`;
-                const verdictColor = hrBand(sim.gpsMatchScore).color;
+                const verdictColor = hrBand(sim.gpsMatchScore, 'gps').color;
 
                 // Measure right-aligned verdict badge first so left title never overlaps with it
                 ctx.font = 'bold 16px JetBrains Mono, monospace';
@@ -8959,7 +8969,7 @@
                 const totalDropSecB = trkB ? trkB.stats.totalDropoutSec : 0;
 
                 const kpis = [
-                    { label: 'OVERALL GPS MATCH', val: `${sim.gpsMatchScore}%`, sub: sim.gpsCoveragePct != null ? (gpsDropoutPointsLost(sim) > 0 ? `Accuracy ${sim.gpsAccuracyScore}% · Dropouts −${gpsDropoutPointsLost(sim)} pts` : `Accuracy ${sim.gpsAccuracyScore}% · No dropouts`) : 'Spatial Closeness Index', color: hrBand(sim.gpsMatchScore).color },
+                    { label: 'OVERALL GPS MATCH', val: `${sim.gpsMatchScore}%`, sub: sim.gpsCoveragePct != null ? (gpsDropoutPointsLost(sim) > 0 ? `Accuracy ${sim.gpsAccuracyScore}% · Dropouts −${gpsDropoutPointsLost(sim)} pts` : `Accuracy ${sim.gpsAccuracyScore}% · No dropouts`) : 'Spatial Closeness Index', color: hrBand(sim.gpsMatchScore, 'gps').color },
                     { label: 'MEAN SPATIAL OFFSET', val: `±${sim.meanGpsOffset} m`, sub: `Median: ±${sim.medianGpsOffset} m`, color: '#0ea5e9' },
                     { label: 'WITHIN 5m / 10m LOCK', val: `${sim.gpsWithin5mPct}%`, sub: `Within 10m: ${sim.gpsWithin10mPct}%`, color: '#6366f1' },
                     { label: 'MAX / P95 GPS DRIFT', val: `${sim.maxGpsOffset} m`, sub: `95th Pct: ${sim.p95GpsOffset} m`, color: '#f59e0b' },
