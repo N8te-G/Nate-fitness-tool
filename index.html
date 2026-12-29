@@ -37,7 +37,7 @@
     <title>TrueTrace — Multi-device Heart Rate & GPS Comparison</title>
     <!-- Tailwind CSS -->
     <!-- Styles: prebuilt Tailwind CSS (rebuild with `npm run build:css` after changing classes) -->
-    <link rel="stylesheet" href="./vendor/tailwind.css?v=a37bc5a526">
+    <link rel="stylesheet" href="./vendor/tailwind.css?v=fa4c2d424f">
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -54,6 +54,7 @@
     (function () {
         const ICONS = {
             "chevron-down": [["path",{"d":"m6 9 6 6 6-6"}]],
+            "shield-check": [["path",{"d":"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"}],["path",{"d":"m9 12 2 2 4-4"}]],
             "footprints": [["path",{"d":"M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"}],["path",{"d":"M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"}],["path",{"d":"M16 17h4"}],["path",{"d":"M4 13h4"}]],
             "plus": [["path",{"d":"M5 12h14"}],["path",{"d":"M12 5v14"}]],
             "check-circle-2": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"m16 9-5.5 5.5L8 12"}]],
@@ -981,11 +982,17 @@
         <span>by Nate</span>
         <span class="mx-1.5 text-slate-300 dark:text-slate-600">•</span>
         <span id="appVersionLabel" class="font-mono">v1.0</span>
-        <span class="mx-1.5 text-slate-300 dark:text-slate-600">•</span>
+        <div class="mt-1.5">
         <button type="button" id="openChangelogBtn" class="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400 hover:underline underline-offset-2 cursor-pointer">
             <i data-lucide="history" class="w-3.5 h-3.5"></i>
             <span>Change log</span>
         </button>
+        <span class="mx-1.5 text-slate-300 dark:text-slate-600">•</span>
+        <a href="#privacy" id="openPrivacyBtn" class="inline-flex items-center gap-1 font-semibold text-rose-600 dark:text-rose-400 hover:underline underline-offset-2 cursor-pointer">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            <span>Privacy</span>
+        </a>
+        </div>
         <div class="mt-3">
             <a href="https://www.buymeacoffee.com/truetrace" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold text-white bg-gradient-to-r from-[#FF9A5B] via-[#F43F5E] to-[#7C3AED] hover:brightness-110 shadow-sm shadow-rose-500/20">
                 <span aria-hidden="true">☕</span>
@@ -1008,6 +1015,58 @@
                 </button>
             </div>
             <div id="changelogBody" class="mt-4 space-y-5 max-h-[65vh] overflow-y-auto pr-1"></div>
+        </div>
+    </div>
+
+    <!-- Privacy policy -->
+    <div id="privacyModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl my-8">
+            <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-rose-500"></i>
+                    <h3 id="privacyTitle" class="text-base font-bold">Privacy</h3>
+                </div>
+                <button type="button" id="closePrivacyBtn" class="p-2 -mr-1 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer" aria-label="Close privacy policy">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="mt-4 space-y-5 max-h-[65vh] overflow-y-auto pr-1 text-slate-600 dark:text-slate-300">
+                <div class="rounded-xl bg-emerald-500/10 border border-emerald-500/30 p-3">
+                    <p class="text-[13px] font-semibold text-emerald-700 dark:text-emerald-300">The short version</p>
+                    <p class="text-[13px] mt-1">Your activity files never leave your device. TrueTrace has no accounts, no sign-up and no cookies, and it doesn't collect your name, email or workouts.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Your activity files</h4>
+                    <p class="text-[13px]">Files you add (TCX or GPX) are opened and analysed in your browser, on your device. They aren't uploaded to TrueTrace or anyone else. They aren't kept after you close or reload the page, and "Clear all" removes them straight away.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Exported images</h4>
+                    <p class="text-[13px]">Exports are made on your device and saved where you choose. TrueTrace never sees them. A GPS export with a street or satellite map shows exactly where your route goes, which can reveal where you run or live. To share one more safely, choose the <strong class="text-slate-900 dark:text-white">Blank / Vector Grid</strong> background in the GPS export: it shows the shape of your route without any streets or places.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">What's saved on your device</h4>
+                    <p class="text-[13px]">To remember your choices, TrueTrace saves a few settings in your browser's own storage: light or dark theme, map layer and export options, and any device names, firmware versions and sensor types you enter (matched to a device's model or serial number). It also saves the last version you saw and small counters for when to show tips and the coffee message. None of this is sent anywhere. Clearing this site's data in your browser removes it.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Services your browser connects to</h4>
+                    <p class="text-[13px]">Like most websites, TrueTrace loads a few things from other services. Each one can see your IP address, as any website you visit can.</p>
+                    <ul class="mt-1.5 space-y-1.5 text-[13px] list-disc pl-5">
+                        <li><strong class="text-slate-900 dark:text-white">Map tiles</strong> (OpenStreetMap, and Esri for Satellite): to draw the map, your browser asks for the map squares around your route, so the map provider can tell roughly which area you're viewing. Your files and heart rate aren't sent. The <strong>Grid</strong> map layer uses no map service at all.</li>
+                        <li><strong class="text-slate-900 dark:text-white">Google Fonts:</strong> the text fonts.</li>
+                        <li><strong class="text-slate-900 dark:text-white">Cloudflare Web Analytics:</strong> counts visits to truetrace.fit, such as how many people visit and from which country. It uses no cookies, doesn't track you across sites and never sees your files.</li>
+                        <li><strong class="text-slate-900 dark:text-white">GitHub Pages</strong> hosts the site. Like any web host, it may keep standard server logs.</li>
+                        <li><strong class="text-slate-900 dark:text-white">Buy Me a Coffee:</strong> only if you tap "Support TrueTrace". Their own privacy policy applies there.</li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Using it offline</h4>
+                    <p class="text-[13px]">If you install TrueTrace or use it offline, your browser keeps a copy of the app's own files (not yours) so it opens without a connection.</p>
+                </div>
+                <div>
+                    <h4 class="font-semibold text-slate-900 dark:text-white mb-1">Changes</h4>
+                    <p class="text-[13px]">If this changes, the update will be listed in the change log. Last updated 29 December 2026.</p>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1492,7 +1551,7 @@
                     <div class="flex items-center gap-1.5 text-xs w-full sm:w-auto min-w-0">
                         <span class="shrink-0 whitespace-nowrap text-slate-500 dark:text-slate-400 font-medium">Map Background:</span>
                         <select id="gpsExportBgTypeSelect" class="flex-1 sm:flex-none min-w-0 max-w-full truncate bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 font-semibold text-rose-600 dark:text-rose-400 focus:outline-none focus:ring-2 focus:ring-rose-500 cursor-pointer">
-                            <option value="osm" selected>Street Map (Recommended)</option>
+                            <option value="osm" selected>Street Map (most detail)</option>
                             <option value="blank">Blank / Vector Grid</option>
                             <option value="osm_classic">OpenStreetMap Classic</option>
                             <option value="satellite">Satellite Imagery (Esri World)</option>
@@ -3071,6 +3130,14 @@
 
         // ===== Version & change log (newest first; add a new entry at the top for each release) =====
         const CHANGELOG = [
+            {
+                version: '3.13',
+                date: '29 Dec 2026',
+                changes: [
+                    'New Privacy page, linked in the footer (or truetrace.fit/#privacy): a short, plain-English summary of what stays on your device, what is saved in your browser and which services the app connects to.',
+                    'GPS export: the Street Map background is now labelled "most detail" rather than "Recommended". To share a route without showing where it is, choose Blank / Vector Grid.'
+                ]
+            },
             {
                 version: '3.12',
                 date: '23 Dec 2026',
@@ -9375,6 +9442,20 @@
             document.getElementById('closeChangelogBtn')?.addEventListener('click', closeChangelog);
             changelogModal?.addEventListener('click', e => { if (e.target === changelogModal) closeChangelog(); });
             document.addEventListener('keydown', e => { if (e.key === 'Escape') closeChangelog(); });
+
+            // Privacy policy (also opens from a truetrace.fit/#privacy link)
+            const privacyModal = document.getElementById('privacyModal');
+            const openPrivacy = () => { privacyModal?.classList.remove('hidden'); };
+            const closePrivacy = () => {
+                privacyModal?.classList.add('hidden');
+                if (location.hash === '#privacy') history.replaceState(null, '', location.pathname + location.search);
+            };
+            document.getElementById('openPrivacyBtn')?.addEventListener('click', e => { e.preventDefault(); openPrivacy(); });
+            document.getElementById('closePrivacyBtn')?.addEventListener('click', closePrivacy);
+            privacyModal?.addEventListener('click', e => { if (e.target === privacyModal) closePrivacy(); });
+            document.addEventListener('keydown', e => { if (e.key === 'Escape') closePrivacy(); });
+            window.addEventListener('hashchange', () => { if (location.hash === '#privacy') openPrivacy(); });
+            if (location.hash === '#privacy') openPrivacy();
 
             // "How the heart-rate score works" panel
             const hrMethodModal = document.getElementById('hrMethodModal');
